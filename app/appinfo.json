@@ -1,0 +1,11 @@
+{
+  "id": "ma.trtdigital.tvhome",
+  "version": "1.28.0",
+  "vendor": "trtdigital.ma",
+  "type": "web",
+  "main": "index.html",
+  "title": "TRT Home",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0b1620"
+}

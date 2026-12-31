@@ -1,0 +1,492 @@
+#!/usr/bin/env python3
+"""Control an LG webOS TV from the command line. Standard library only."""
+import base64
+import json
+import math
+import os
+import re
+import socket
+import ssl
+import struct
+import sys
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+# The TV's address: TV_IP / TV_MAC, or {"ip": "...", "mac": "..."} in ~/.config/lgtv-settings.json
+SETTINGS_FILE = Path.home() / ".config" / "lgtv-settings.json"
+SETTINGS = json.loads(SETTINGS_FILE.read_text()) if SETTINGS_FILE.exists() else {}
+IP = os.environ.get("TV_IP", SETTINGS.get("ip", ""))
+MAC = os.environ.get("TV_MAC", SETTINGS.get("mac", ""))
+APP_ID = "ma.trtdigital.tvhome"
+PS5_APP = "com.webos.app.hdmi1"
+PLAY_MINUTES = int(os.environ.get("TV_PLAY_MINUTES", "60"))
+REST_MINUTES = int(os.environ.get("TV_REST_MINUTES", "10"))
+PLAY_FILE = Path.home() / ".config" / "lgtv-playtime.json"
+LAT, LNG = float(os.environ.get("TV_LAT", "30.43")), float(os.environ.get("TV_LNG", "-9.60"))  # Agadir
+# Put your own recording at adhan/adhan.mp3.
+ADHAN_FILE = Path(__file__).resolve().parent / "adhan" / "adhan.mp3"
+ADHAN_URL = os.environ.get("TV_ADHAN_URL", "")  # set to play a web link instead
+ADHAN_SECONDS = int(os.environ.get("TV_ADHAN_SECONDS", "210"))
+KEY_FILE = Path.home() / ".config" / "lgtv.json"
+
+PERMISSIONS = [
+    "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CLOSE", "CONTROL_AUDIO",
+    "CONTROL_POWER", "CONTROL_INPUT_TV", "CONTROL_INPUT_MEDIA_PLAYBACK",
+    "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "CONTROL_INPUT_JOYSTICK",
+    "READ_INSTALLED_APPS", "READ_RUNNING_APPS", "READ_INPUT_DEVICE_LIST",
+    "READ_CURRENT_CHANNEL", "READ_TV_CHANNEL_LIST", "WRITE_NOTIFICATION_TOAST",
+]
+
+USAGE = """usage: tv <command>
+  pair                 connect for the first time (accept the prompt on the TV)
+  on | off             wake (Wake-on-LAN) or power off
+  vol [0-100|up|down]  show or change volume
+  mute | unmute
+  apps                 list installed apps
+  open <app id|url>    launch an app, or open a web page
+  youtube <video url>  play a YouTube link
+  inputs               list HDMI and other inputs
+  input <id>           switch input, e.g. HDMI_1
+  play | pause | stop
+  key <name...>        UP DOWN LEFT RIGHT ENTER BACK HOME MENU EXIT
+  type <text>          type into the focused text field
+  msg <text>           show a message on screen
+  playtime [reset]     PS5 minutes since the last rest (counted while "adhan" runs)
+  times                today's prayer times
+  adhan                adhan at prayer times, open TRT Home when the TV turns on
+  adhan test           do it once, now"""
+
+
+class WebSocket:
+    """Minimal client for the TV's websocket API."""
+
+    def __init__(self, url, timeout=10):
+        u = urlparse(url)
+        sock = socket.create_connection((u.hostname, u.port), timeout=timeout)
+        if u.scheme == "wss":
+            # The TV uses a self-signed certificate, so it cannot be verified.
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            sock = ctx.wrap_socket(sock)
+        self.sock = sock
+        self.file = sock.makefile("rb")
+        key = base64.b64encode(os.urandom(16)).decode()
+        path = u.path + (f"?{u.query}" if u.query else "") or "/"
+        sock.sendall(
+            f"GET {path} HTTP/1.1\r\nHost: {u.netloc}\r\nUpgrade: websocket\r\n"
+            f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n".encode()
+        )
+        status = self.file.readline()
+        if b"101" not in status:
+            raise ConnectionError(f"TV refused the connection: {status!r}")
+        while self.file.readline() not in (b"\r\n", b""):
+            pass
+
+    def _read(self, n):
+        data = self.file.read(n)
+        if len(data) < n:
+            raise ConnectionError("TV closed the connection")
+        return data
+
+    def send(self, text, opcode=1):
+        data = text.encode() if isinstance(text, str) else text
+        n = len(data)
+        if n < 126:
+            header = struct.pack("!BB", 0x80 | opcode, 0x80 | n)
+        elif n < 65536:
+            header = struct.pack("!BBH", 0x80 | opcode, 0x80 | 126, n)
+        else:
+            header = struct.pack("!BBQ", 0x80 | opcode, 0x80 | 127, n)
+        mask = os.urandom(4)
+        self.sock.sendall(header + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def recv(self):
+        message = b""
+        while True:
+            first, second = self._read(2)
+            n = second & 0x7F
+            if n == 126:
+                n = struct.unpack("!H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack("!Q", self._read(8))[0]
+            data = self._read(n)
+            opcode = first & 0x0F
+            if opcode == 8:
+                raise ConnectionError("TV closed the connection")
+            if opcode == 9:
+                self.send(data, opcode=10)
+                continue
+            if opcode == 10:
+                continue
+            message += data
+            if first & 0x80:
+                return message.decode()
+
+
+class TV:
+    def __init__(self):
+        try:
+            self.ws = WebSocket(f"wss://{IP}:3001/")
+        except OSError:
+            self.ws = WebSocket(f"ws://{IP}:3000/")
+        self.count = 0
+        self._register()
+
+    def _register(self):
+        key = json.loads(KEY_FILE.read_text()).get(IP) if KEY_FILE.exists() else None
+        payload = {
+            "forcePairing": False,
+            "pairingType": "PROMPT",
+            "manifest": {"manifestVersion": 1, "permissions": PERMISSIONS},
+        }
+        if key:
+            payload["client-key"] = key
+        self.ws.send(json.dumps({"type": "register", "id": "register", "payload": payload}))
+        while True:
+            reply = json.loads(self.ws.recv())
+            if reply.get("type") == "registered":
+                new_key = reply["payload"]["client-key"]
+                if new_key != key:
+                    self._save(new_key)
+                return
+            if reply.get("type") == "error":
+                sys.exit(f"Pairing failed: {reply.get('error')}")
+            if reply.get("payload", {}).get("pairingType") == "PROMPT":
+                print("Accept the connection request on the TV with your remote...", flush=True)
+                self.ws.sock.settimeout(90)
+
+    def _save(self, key):
+        KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        keys = json.loads(KEY_FILE.read_text()) if KEY_FILE.exists() else {}
+        keys[IP] = key
+        KEY_FILE.touch(mode=0o600)
+        KEY_FILE.chmod(0o600)
+        KEY_FILE.write_text(json.dumps(keys))
+
+    def call(self, uri, **payload):
+        self.count += 1
+        rid = f"req{self.count}"
+        self.ws.send(json.dumps(
+            {"type": "request", "id": rid, "uri": f"ssap://{uri}", "payload": payload}
+        ))
+        while True:
+            reply = json.loads(self.ws.recv())
+            if reply.get("id") != rid:
+                continue
+            body = reply.get("payload", {})
+            if reply.get("type") == "error" or body.get("returnValue") is False:
+                sys.exit(f"TV error: {reply.get('error') or body.get('errorText')}")
+            return body
+
+    def keys(self, names):
+        path = self.call("com.webos.service.networkinput/getPointerInputSocket")["socketPath"]
+        pointer = WebSocket(path)
+        for name in names:
+            pointer.send(f"type:button\nname:{name.upper()}\n\n")
+            time.sleep(0.3)
+
+
+def wake():
+    packet = b"\xff" * 6 + bytes.fromhex(MAC.replace(":", "")) * 16
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    broadcast = IP.rsplit(".", 1)[0] + ".255"
+    for _ in range(3):
+        s.sendto(packet, (broadcast, 9))
+    print("Wake signal sent.")
+
+
+def prayer_times(day):
+    """Same calculation as app/index.html (Fajr 19, Isha 17, +5 min Dhuhr and Maghrib)."""
+    lat, lng = math.radians(LAT), LNG
+    d = (datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc)
+         - datetime(2000, 1, 1, 12, tzinfo=timezone.utc)).total_seconds() / 86400
+    g = math.radians(357.529 + 0.98560028 * d)
+    q = 280.459 + 0.98564736 * d
+    ecl = math.radians(q + 1.915 * math.sin(g) + 0.02 * math.sin(2 * g))
+    e = math.radians(23.439 - 0.00000036 * d)
+    decl = math.asin(math.sin(e) * math.sin(ecl))
+    ra = math.degrees(math.atan2(math.cos(e) * math.sin(ecl), math.cos(ecl))) / 15
+    noon = 12 - ((q / 15 - ra + 12) % 24 - 12) - lng / 15
+
+    def hours(alt):
+        c = (math.sin(math.radians(alt)) - math.sin(lat) * math.sin(decl)) / (math.cos(lat) * math.cos(decl))
+        return math.degrees(math.acos(max(-1, min(1, c)))) / 15
+
+    asr = math.degrees(math.atan(1 / (1 + math.tan(abs(lat - decl)))))
+    start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    return [(name, (start + timedelta(minutes=round(h * 60))).astimezone()) for name, h in (
+        ("Fajr", noon - hours(-19)), ("Dhuhr", noon + 5 / 60), ("Asr", noon + hours(asr)),
+        ("Maghrib", noon + hours(-0.833) + 5 / 60), ("Isha", noon + hours(-17)))]
+
+
+def serve_adhan():
+    """Share only adhan.mp3, only with the TV, on this Mac's home network address."""
+    data = ADHAN_FILE.read_bytes()
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    probe.connect((IP, 9))
+    mine = probe.getsockname()[0]
+    probe.close()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            self.reply(body=False)
+
+        def do_GET(self):
+            self.reply(body=True)
+
+        def reply(self, body):
+            if self.client_address[0] != IP or self.path != "/adhan.mp3":
+                return self.send_error(404)
+            start, end = 0, len(data) - 1
+            wanted = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+            if wanted:
+                start = int(wanted[1])
+                end = min(int(wanted[2] or end), end)
+            self.send_response(206 if wanted else 200)
+            self.send_header("Content-Type", "audio/mpeg")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            if wanted:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+            self.end_headers()
+            if body:
+                try:
+                    self.wfile.write(data[start:end + 1])
+                except ConnectionError:
+                    pass
+
+        def log_message(self, fmt, *args):
+            print(f"  {self.client_address[0]} {fmt % args}", flush=True)
+
+    server = ThreadingHTTPServer((mine, 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://{mine}:{server.server_port}/adhan.mp3"
+
+
+def connect(tries=4):
+    for attempt in range(tries):
+        try:
+            return TV()
+        except OSError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(5)
+
+
+def play_adhan(name):
+    """Pause what is on, play the adhan full screen, then go back."""
+    tv = connect()
+    before = tv.call("com.webos.applicationManager/getForegroundAppInfo").get("appId")
+    if before == APP_ID:
+        return  # the home screen app plays it itself
+    try:
+        tv.call("media.controls/pause")
+    except SystemExit:
+        pass  # live TV and HDMI cannot be paused; the adhan screen covers them
+    tv.call("system.notifications/createToast", message=f"Time for {name}")
+    server = None
+    url = ADHAN_URL
+    if not url:
+        server, url = serve_adhan()
+    try:
+        # The browser plays the recording; this TV's music player ignores links.
+        tv.call("system.launcher/open", target=url)
+        time.sleep(ADHAN_SECONDS)
+    finally:
+        if server:
+            server.shutdown()
+    tv = connect()
+    now = tv.call("com.webos.applicationManager/getForegroundAppInfo").get("appId", "")
+    # Only switch back if the adhan player is still showing, not if someone changed app.
+    if before and "browser" in now:
+        tv.call("system.launcher/launch", id=before)
+
+
+def screen_app():
+    """The app on screen, or "" when the TV is off or in standby."""
+    try:
+        return TV().call("com.webos.applicationManager/getForegroundAppInfo").get("appId", "")
+    except (OSError, SystemExit):
+        return ""
+
+
+class PlayGuard:
+    """Counts time on the PS5 input and enforces a rest after PLAY_MINUTES."""
+
+    def __init__(self):
+        try:
+            state = json.loads(PLAY_FILE.read_text())
+        except (OSError, ValueError):
+            state = {}
+        self.played = state.get("played", 0)        # seconds since the last full rest
+        self.rest_until = state.get("rest_until", 0)
+        self.last = state.get("last", 0)
+        self.away_since = state.get("away_since", 0)
+        self.warned = self.played >= (PLAY_MINUTES - 5) * 60
+
+    def save(self):
+        PLAY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        PLAY_FILE.write_text(json.dumps({k: getattr(self, k) for k in
+                                         ("played", "rest_until", "last", "away_since")}))
+
+    def tick(self, app, now):
+        """Return "warn", "rest" or None for the app now on screen."""
+        step = min(max(now - self.last, 0), 30)     # ignore gaps while the Mac slept
+        self.last = now
+        action = None
+        if now < self.rest_until:
+            if app == PS5_APP:
+                action = "rest"                     # went back too early
+        elif app == PS5_APP:
+            if self.away_since and now - self.away_since >= REST_MINUTES * 60:
+                self.played, self.warned = 0, False
+            self.away_since = 0
+            self.played += step
+            if self.played >= PLAY_MINUTES * 60:
+                self.played, self.warned = 0, False
+                self.rest_until = now + REST_MINUTES * 60
+                action = "rest"
+            elif not self.warned and self.played >= (PLAY_MINUTES - 5) * 60:
+                self.warned = True
+                action = "warn"
+        else:
+            self.away_since = self.away_since or now
+        self.save()
+        return action
+
+
+def guard_play(guard, app):
+    action = guard.tick(app, time.time())
+    if not action:
+        return
+    try:
+        tv = TV()
+        if action == "warn":
+            tv.call("system.notifications/createToast",
+                    message=f"5 minutes left, then {REST_MINUTES} minutes rest")
+        else:
+            tv.call("system.launcher/launch", id=APP_ID,
+                    params={"restUntil": int(guard.rest_until * 1000)})
+            print("PS5 time is up: showing the rest screen", flush=True)
+    except (OSError, SystemExit) as error:
+        print(f"Could not show the {action} message ({error})", flush=True)
+
+
+def watch_adhan():
+    print("Watching prayer times and TV power-on. Keep this running; Ctrl+C stops it.", flush=True)
+    was_off = not screen_app()
+    guard = PlayGuard()
+    while True:
+        now = datetime.now().astimezone()
+        upcoming = [p for d in (0, 1) for p in prayer_times(now.date() + timedelta(days=d)) if p[1] > now]
+        name, at = upcoming[0]
+        print(f"Next: {name} at {at:%H:%M}", flush=True)
+        # Short sleeps, so a sleeping Mac catches up on the real clock.
+        while datetime.now().astimezone() < at:
+            time.sleep(min(5, max(0.5, (at - datetime.now().astimezone()).total_seconds())))
+            current = screen_app()
+            if current and was_off:  # the TV has just been switched on
+                time.sleep(8)        # let webOS finish restoring its last app
+                try:
+                    TV().call("system.launcher/launch", id=APP_ID, params={"intro": True})
+                    print("TV switched on: opened TRT Home", flush=True)
+                except (OSError, SystemExit) as error:
+                    print(f"Could not open TRT Home ({error})", flush=True)
+            was_off = not current
+            guard_play(guard, current)
+        if (datetime.now().astimezone() - at).total_seconds() < 120:
+            try:
+                play_adhan(name)
+            except (OSError, SystemExit) as error:
+                print(f"{name}: TV not reachable or refused ({error})", flush=True)
+        time.sleep(1)
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help", "help"):
+        return print(USAGE)
+    cmd, rest = args[0], args[1:]
+    if cmd == "on":
+        return wake()
+
+    simple = {
+        "off": "system/turnOff",
+        "play": "media.controls/play",
+        "pause": "media.controls/pause",
+        "stop": "media.controls/stop",
+    }
+    known = set(simple) | {"pair", "vol", "mute", "unmute", "apps", "open", "youtube",
+                           "inputs", "input", "key", "type", "msg", "times", "adhan", "playtime"}
+    if cmd not in known or (cmd in ("open", "youtube", "input", "key", "type", "msg") and not rest):
+        sys.exit(USAGE)
+
+    if cmd == "playtime":
+        if rest == ["reset"]:
+            PLAY_FILE.unlink(missing_ok=True)
+            return print("Play time reset. Restart the watcher to apply it.")
+        guard = PlayGuard()
+        left = max(0, guard.rest_until - time.time())
+        return print(f"PS5: {guard.played // 60:.0f} of {PLAY_MINUTES} min"
+                     + (f", resting for {left / 60:.0f} more min" if left else ""))
+    if cmd == "times":
+        for name, at in prayer_times(datetime.now().date()):
+            print(f"{name:8} {at:%H:%M}")
+        return
+    if cmd == "adhan":
+        return play_adhan("prayer") if rest == ["test"] else watch_adhan()
+
+    tv = TV()
+    if cmd == "pair":
+        print("Paired.")
+    elif cmd in simple:
+        tv.call(simple[cmd])
+    elif cmd == "vol":
+        if not rest:
+            r = tv.call("audio/getVolume")
+            status = r.get("volumeStatus", r)
+            print(f"volume {status.get('volume')}")
+        elif rest[0] in ("up", "down"):
+            tv.call("audio/volumeUp" if rest[0] == "up" else "audio/volumeDown")
+        elif rest[0].isdigit() and int(rest[0]) <= 100:
+            tv.call("audio/setVolume", volume=int(rest[0]))
+        else:
+            sys.exit(USAGE)
+    elif cmd in ("mute", "unmute"):
+        tv.call("audio/setMute", mute=cmd == "mute")
+    elif cmd == "apps":
+        for app in sorted(tv.call("com.webos.applicationManager/listLaunchPoints")["launchPoints"],
+                          key=lambda a: a["title"].lower()):
+            print(f"{app['title']:30} {app['id']}")
+    elif cmd == "open":
+        if rest[0].startswith(("http://", "https://")):
+            tv.call("system.launcher/open", target=rest[0])
+        else:
+            tv.call("system.launcher/launch", id=rest[0])
+    elif cmd == "youtube":
+        tv.call("system.launcher/launch", id="youtube.leanback.v4",
+                params={"contentTarget": rest[0]})
+    elif cmd == "inputs":
+        for d in tv.call("tv/getExternalInputList")["devices"]:
+            print(f"{d['id']:12} {d.get('label', '')}")
+    elif cmd == "input":
+        tv.call("tv/switchInput", inputId=rest[0])
+    elif cmd == "key":
+        tv.keys(rest)
+    elif cmd == "type":
+        tv.call("com.webos.service.ime/insertText", text=" ".join(rest), replace=0)
+    elif cmd == "msg":
+        tv.call("system.notifications/createToast", message=" ".join(rest))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except OSError as e:
+        sys.exit(f"Cannot reach the TV at {IP} ({e}). Is it on?")

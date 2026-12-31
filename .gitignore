@@ -1,0 +1,19 @@
+# Private or machine-specific
+*.log
+.env*
+.DS_Store
+__pycache__/
+*.local.json
+lgtv*.json
+# Build output
+dist/
+*.ipk
+# Third-party media: add your own, or fetch with tools/
+app/photos/
+app/audio/
+app/quran/
+app/adhan.mp3
+adhan/
+# Scratch files
+samples.html
+mosques.wikimedia.js
