@@ -165,9 +165,24 @@
   .qwrap.open .m3 { transform: translateY(-17.6vw); transition-delay: .16s; }
   .qhead i { font-style: normal; }
   .qwrap.open .m4 { transform: translateY(-22.8vw); transition-delay: .24s; }
+  #surahs { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; display: none; background: rgba(5,10,28,.96); color: #fff; }
+  #surahs.on { display: block; }
+  #surahs h3 { position: absolute; left: 4vw; top: 1.6vw; font-size: 2vw; font-weight: 600; color: #ffd86b; }
+  #surahs button { border: 0; font-family: inherit; color: #fff; background: rgba(255,255,255,.09); border-radius: 1vw; cursor: pointer; }
+  #surahs button:focus { outline: 0; background: #ffd86b; color: #0b1530; }
+  #sclose { position: absolute; right: 4vw; top: 1.4vw; width: 3.4vw; height: 3.4vw; font-size: 1.6vw; }
+  #smarks { position: absolute; left: 4vw; top: 5.4vw; width: 92vw; white-space: nowrap; overflow: hidden; }
+  #smarks button { display: inline-block; margin-right: 1vw; padding: .8vw 1.4vw; font-size: 1.35vw; border: .12vw solid #ffd86b; }
+  #slist { position: absolute; left: 3.6vw; top: 10.4vw; bottom: 1.2vw; width: 93vw; overflow-y: auto; }
+  #slist button { float: left; width: 14.4vw; height: 6.4vw; margin: .4vw; padding: 0 .8vw; text-align: left; font-size: 1.05vw; line-height: 1.5; overflow: hidden; white-space: nowrap; }
+  #slist button .ar { display: block; font-size: 1.9vw; font-weight: 700; text-align: right; }
+  #slist button.here { box-shadow: inset 0 0 0 .16vw #ffd86b; }
   #quranCard { position: absolute; left: 4vw; width: 68vw; bottom: 20vw; height: 26.5vw; padding: 1.4vw 2vw; border-radius: 2.2vw; background: rgba(7,14,34,.84); border: 1px solid rgba(255,231,163,.4); color: #fff; opacity: 0; visibility: hidden; transform: translateY(3vw) scale(.94); transition: transform .5s cubic-bezier(.2,.9,.3,1.3), opacity .4s, visibility .5s; }
   #quranCard.open { opacity: 1; visibility: visible; transform: none; }
   .qhead { display: flex; justify-content: space-between; align-items: center; direction: ltr; height: 3.2vw; border-bottom: 1px solid rgba(255,255,255,.18); padding-bottom: .6vw; }
+  #qName { font-family: Cairo, sans-serif !important; font-size: 1.6vw; font-weight: 700; color: #ffe7a3; line-height: 1.5; padding: 0 1vw; border-radius: 2vw; border: .12vw solid rgba(255,216,107,.7); background: rgba(255,216,107,.14); }
+  #qName:after { content: " ▾"; }
+  #qName:focus { outline: 0; background: #ffd86b; color: #0b1530; }
   .qhead span { font-size: 1.6vw !important; font-weight: 700; color: #ffe7a3; }
   #qText { display: flex; flex-direction: column; justify-content: flex-start; height: 19.6vw; margin-top: .8vw; overflow: hidden; text-align: center; line-height: 2; }
   #qText p { margin: auto 0; }
@@ -340,7 +355,7 @@
   </div>
 
   <div id="quranCard">
-    <div class="qhead"><span id="qName" class="ar"></span><span id="qWho"></span><span id="qInfo"></span></div>
+    <div class="qhead"><button id="qName" class="ar focus" aria-label="Open the surah list"></button><span id="qWho"></span><span id="qInfo"></span></div>
     <div id="qText" class="ar"></div><small id="qCredit"></small>
   </div>
   <div class="shortcuts">
@@ -367,8 +382,15 @@
 
 <div id="intro"><div id="introKind"></div><div id="introAr"></div><div id="introEn"></div><div id="introRef"></div>
   <div id="introFoot"><div id="introLeft">15</div><button id="introSkip">Skip</button></div><div id="introBar"></div></div>
+<div id="surahs">
+  <h3>Surahs · <span class="ar">السور</span></h3>
+  <button id="sclose" aria-label="Close list">✕</button>
+  <div id="smarks"></div>
+  <div id="slist"></div>
+</div>
 <script src="hijri.js"></script>
 <script src="daily.js"></script>
+<script src="surahs.js"></script>
 <script src="habous.js"></script>
 <script src="mosques.js"></script>
 <script>
@@ -769,6 +791,72 @@ function savedPosition() {
   var p = (localStorage.getItem('quranPos') || '1:0').split(':');
   return [Number(p[0]) || 1, Number(p[1]) || 0];
 }
+// The last places listened to, newest first, so another surah does not lose them.
+function marks() {
+  var list = [];
+  try { list = JSON.parse(localStorage.getItem('quranMarks') || '[]'); } catch (e) {}
+  var at = savedPosition();
+  if (!list.length && at[1]) list = [at];
+  return list;
+}
+function setMark(number, i) {              // i = null: the surah was finished
+  var list = marks().filter(function (m) { return m[0] !== number; });
+  if (i !== null) list.unshift([number, i]);
+  localStorage.setItem('quranMarks', JSON.stringify(list.slice(0, 5)));
+}
+var COLUMNS = 6;                           // surahs per row in the list
+function listOpen() { return $('surahs').className === 'on'; }
+function hideList() { $('surahs').className = ''; }
+function choose(number, i) {
+  hideList();
+  $('qName').focus();
+  if (player) loadSurah(number, i, 1);
+}
+function addButton(box, html, number, i) {
+  var b = document.createElement('button');
+  b.innerHTML = html;
+  b.onclick = function () { choose(number, i); };
+  box.appendChild(b);
+  return b;
+}
+function showList() {
+  if (!player || !window.SURAHS) return;
+  var now = surah ? surah.number : savedPosition()[0];
+  $('smarks').innerHTML = '';
+  marks().forEach(function (m) {
+    addButton($('smarks'), '▶ ' + SURAHS[m[0] - 1][1] + ' · aya ' + (m[1] + 1), m[0], m[1]);
+  });
+  if (!$('slist').firstChild) SURAHS.forEach(function (s, n) {
+    addButton($('slist'), '<span class="ar">' + s[0] + '</span>' + (n + 1) + ' · ' + s[1], n + 1, 0);
+  });
+  var all = $('slist').children;
+  for (var n = 0; n < all.length; n++) all[n].className = n === now - 1 ? 'here' : '';
+  $('surahs').className = 'on';
+  var first = $('smarks').firstChild || all[now - 1];
+  $('slist').scrollTop = all[now - 1].offsetTop - $('slist').clientHeight / 3;
+  first.focus();
+}
+function moveInList(key) {
+  var all = $('slist').children, top = $('smarks').children, el = document.activeElement;
+  var i = Array.prototype.indexOf.call(all, el), m = Array.prototype.indexOf.call(top, el), to = null;
+  var side = key === 37 ? -1 : 1;
+  if (i >= 0) {
+    if (key === 37 || key === 39) to = all[i + side];
+    else if (key === 40) to = all[Math.min(all.length - 1, i + COLUMNS)];
+    else to = i >= COLUMNS ? all[i - COLUMNS] : top[0] || $('sclose');
+  } else if (m >= 0) {
+    if (key === 37 || key === 39) to = top[m + side];
+    else to = key === 40 ? all[0] : $('sclose');
+  } else to = key === 40 || key === 37 ? top[0] || all[0] : null;
+  if (!to) return;
+  to.focus();
+  if (to.parentNode !== $('slist')) return;
+  var box = $('slist');
+  if (to.offsetTop < box.scrollTop) box.scrollTop = to.offsetTop - 8;
+  else if (to.offsetTop + to.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = to.offsetTop + to.offsetHeight - box.clientHeight + 8;
+}
+$('qName').onclick = showList;
+$('sclose').onclick = function () { hideList(); $('qName').focus(); };
 function openQuran() {
   if (player) return;
   player = wire(new Audio());
@@ -878,6 +966,7 @@ function showAya(i) {
   aya = i;
   word = -1;
   localStorage.setItem('quranPos', surah.number + ':' + i);
+  if (i) setMark(surah.number, i);
   var words = surah.verses[i], n = words.join(' ').length;
   var p = document.createElement('p');
   if (!surah.times[i].words) p.className = 'whole';
@@ -1041,7 +1130,7 @@ function ExactAudio(url, ms, ready, fail) {
   });
 }
 function wire(p) {
-  p.onended = function () { loadSurah(surah.number % 114 + 1, 0, 1); };
+  p.onended = function () { setMark(surah.number, null); loadSurah(surah.number % 114 + 1, 0, 1); };
   p.onplaying = function () { $('quran').className = 'pill glass focus short playing'; };
   p.onpause = function () { $('quran').className = 'pill glass focus short'; };
   p.onerror = function () { if (player.getAttribute('src')) nextSource(); };
@@ -1085,6 +1174,7 @@ function closeQuran() {
   if (!player) return;
   var old = player;
   player = null;
+  hideList();
   clearInterval(ticker);
   asked++;
   release(old);
@@ -1247,15 +1337,22 @@ $('date').onclick = function () {
 // Remote control: arrows move between buttons, OK presses the focused one, Back closes settings.
 document.addEventListener('keydown', function (e) {
   var open = $('settings').className === 'on';
+  if (!sound && listOpen()) {
+    if (e.keyCode === 461 || e.keyCode === 27) $('sclose').onclick();
+    else if (e.keyCode >= 37 && e.keyCode <= 40) moveInList(e.keyCode);
+    else return;
+    e.preventDefault();
+    return;
+  }
   if (sound && (e.keyCode === 461 || e.keyCode === 27)) { stopAdhan(); return; }
   if (open && (e.keyCode === 461 || e.keyCode === 27)) { $('settings').className = ''; $('date').focus(); return; }
   if (player && (e.keyCode === 461 || e.keyCode === 27)) { shutQuran(); e.preventDefault(); return; }
   if ($('events').className.indexOf('open') >= 0 && (e.keyCode === 461 || e.keyCode === 27)) { showEvents(false); $('hilal').focus(); e.preventDefault(); return; }
   if (e.keyCode < 37 || e.keyCode > 40) return;
-  var column = [$('quran'), $('qprev'), $('qnext'), $('qclose'), $('qwho')], level = column.indexOf(document.activeElement);
+  var column = [$('quran'), $('qprev'), $('qnext'), $('qclose'), $('qwho'), $('qName')], level = column.indexOf(document.activeElement);
   if (player && level >= 0) {
     if (e.keyCode === 38 || e.keyCode === 40) {
-      column[Math.max(0, Math.min(4, level + (e.keyCode === 38 ? 1 : -1)))].focus();
+      column[Math.max(0, Math.min(5, level + (e.keyCode === 38 ? 1 : -1)))].focus();
     } else (e.keyCode === 37 ? $('gear') : $('ps5')).focus();
     e.preventDefault();
     return;

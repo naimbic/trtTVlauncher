@@ -5,6 +5,7 @@ A home screen for LG webOS TVs, made by [trtdigital.ma](https://www.trtdigital.m
 - Clock, weather, Hijri date and countdowns to Ramadan and other Islamic events
 - Prayer times from Morocco's Ministry of Habous (calculated for unpublished days), Jumu'ah, a countdown and an adhan screen
 - Quran read-along with word highlighting, several reciters and backup audio sources
+- Surah list (click the surah name), and your last places are remembered
 - Rotating mosque backgrounds, PS5 and Live TV shortcuts
 - `tv`: a Python script (standard library only) to control the TV from a computer
 

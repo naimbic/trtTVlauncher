@@ -34,5 +34,11 @@ def surah(n):
     return (n, len(out['verses']), short)
 with ThreadPoolExecutor(3) as pool:
     results = list(pool.map(surah, range(1, 115)))
+names = []
+for n in range(1, 115):
+    d = json.loads(open('%s/%d.js' % (OUT, n)).read()[len('window.SURAH='):-2])
+    names.append([d['name'], d['english'], len(d['verses'])])
+with open(str(Path(OUT).parent / 'surahs.js'), 'w', encoding='utf-8') as fh:     # the list shown in the app
+    fh.write('window.SURAHS=%s;\n' % json.dumps(names, ensure_ascii=False, separators=(',', ':')))
 print('surahs', len(results), 'ayat', sum(r[1] for r in results))
 print('incomplete timings', [(r[0], r[2]) for r in results if r[2]])
