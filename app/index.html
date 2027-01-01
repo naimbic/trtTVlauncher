@@ -860,7 +860,7 @@ $('sclose').onclick = function () { hideList(); $('qName').focus(); };
 function openQuran() {
   if (player) return;
   player = wire(new Audio());
-  ticker = setInterval(function () { watchAudio(); follow(); }, 50);         // timeupdate is too slow to follow single words
+  ticker = setInterval(function () { watchAudio(); follow(); prepareNext(); }, 50);         // timeupdate is too slow to follow single words
   showVideo(current || {});                  // one media stream at a time: the video waits
   document.querySelector('.title').style.visibility = 'hidden';
   document.querySelector('.qwrap').className = 'qwrap open';
@@ -899,6 +899,7 @@ function loadSurah(number, start, step) {
 function openSurah(number, start, mine) {
   var who = RECITERS[reciter];
   player.pause();
+  dropAhead();
   surah = null;
   localStorage.setItem('quranPos', number + ':' + start);
   showReciter();
@@ -950,6 +951,9 @@ function nextSource() {                      // this server did not answer
   if (surah.source + 1 < surah.sources.length) {
     toast('Audio server not responding: trying a backup');
     useSource(surah.source + 1, aya);
+  } else if ((surah.rounds = (surah.rounds || 0) + 1) <= 5) {
+    toast('Slow connection: trying again');
+    useSource(0, aya);
   } else {
     failed = true;
     player.pause();
@@ -1053,39 +1057,43 @@ function frame(b, i) {                       // the MP3 frame starting at b[i], 
 }
 var LEAD_FRAMES = 8;                         // decoded again before each piece so the joins are silent
 // Looks enough like an <audio> element for the rest of the player.
-function ExactAudio(url, ms, ready, fail) {
+function ExactAudio(url, ms, ready, fail, waiting) {
   var self = this, Context = window.AudioContext || window.webkitAudioContext, ctx = new Context();
   var zero = null, at = 0, next = 0, rate = 0, carry = new Uint8Array(0), carried = 0;
-  var busy = true, done = false, closed = false, ended = false, started = false;
-  self.paused = false;
+  var busy = true, done = false, closed = false, ended = false, started = false, bad = 0, first0 = 0;
+  self.paused = !!waiting;
+  self.fetched = false;
+  if (waiting) ctx.suspend();
   self.error = null;
-  Object.defineProperty(self, 'currentTime', { get: function () { return zero === null ? 0 : Math.max(0, ctx.currentTime - zero); } });
+  Object.defineProperty(self, 'currentTime', { get: function () { return zero === null ? 0 : Math.max(0, Math.min(ctx.currentTime, at) - zero); } });
   self.play = function () { if (self.paused) { self.paused = false; ctx.resume(); if (self.onplaying) self.onplaying(); } };
   self.pause = function () { if (!self.paused) { self.paused = true; ctx.suspend(); if (self.onpause) self.onpause(); } };
   self.getAttribute = function () { return url; };
   self.removeAttribute = function () {};
   self.load = function () { if (!closed) { closed = true; clearInterval(timer); ctx.close(); } };
   function broken() { if (!closed && !started) fail(); }
+  function again() { if (++bad <= 20) setTimeout(function () { busy = false; }, 2000); }   // then watchAudio takes over
   function fill() {
     if (closed || busy) return;
     if (done) {
       if (!ended && ctx.currentTime >= at) { ended = true; if (self.onended) self.onended(); }
       return;
     }
-    if (at - ctx.currentTime > 25) return;
+    if (at - ctx.currentTime > 45) return;            // far enough ahead to ride out a slow server
     busy = true;
     var want = Math.round(rate / 8 * 20);
     getBytes(url, next, next + want - 1, function (bytes) {
       if (closed) return;
-      if (!bytes) { if (!started) return broken(); setTimeout(function () { busy = false; }, 2000); return; }
-      done = bytes.length < want;
+      if (!bytes) { if (!started) return broken(); return again(); }
+      var last = bytes.length < want;
       var i = 0, frames = [], f;
       while (i < bytes.length - 4 && !(f = frame(bytes, i))) i++;
       var first = i;
       while ((f = frame(bytes, i)) && i + f.size <= bytes.length) { frames.push({ at: i, size: f.size, time: f.time }); i += f.size; }
-      if (!frames.length) { if (done) { busy = false; return; } return broken(); }
+      if (!frames.length) { if (last) { done = self.fetched = true; busy = false; return; } if (!started) return broken(); next += bytes.length; return again(); }
+      done = self.fetched = last;
       next += i;
-      var lead = 0, play = 0, skip = started ? 0 : Math.min(LEAD_FRAMES, frames.length - 1);
+      var lead = 0, play = 0, skip = started || ms <= 0 ? 0 : Math.min(LEAD_FRAMES, frames.length - 1);
       var piece = new Uint8Array(carry.length + i - first);
       piece.set(carry);
       piece.set(bytes.subarray(first, i), carry.length);
@@ -1101,6 +1109,8 @@ function ExactAudio(url, ms, ready, fail) {
         source.buffer = sound;
         source.connect(ctx.destination);
         if (zero === null) zero = at = ctx.currentTime + 0.1;
+        else if (at < ctx.currentTime) { zero += ctx.currentTime + 0.1 - at; at = ctx.currentTime + 0.1; }   // arrived late
+        bad = 0;
         source.start(at, lead, play);
         at += play;
         busy = false;
@@ -1109,7 +1119,7 @@ function ExactAudio(url, ms, ready, fail) {
           ready();
           if (!self.paused && self.onplaying) self.onplaying();
         }
-      }, broken);
+      }, function () { if (!started) return broken(); again(); });
     });
   }
   var timer = setInterval(fill, 500);
@@ -1129,8 +1139,50 @@ function ExactAudio(url, ms, ready, fail) {
     });
   });
 }
+// The next surah, fetched while this one finishes, so there is no silence between them.
+var ahead = null;
+function dropAhead() {
+  if (ahead && ahead.audio) release(ahead.audio);
+  ahead = null;
+}
+function prepareNext() {
+  if (ahead || failed || !surah || !player || !player.fetched) return;
+  var mine = ahead = { number: surah.number % 114 + 1, reciter: reciter };
+  var script = document.createElement('script');
+  script.onload = function () {
+    var data = window.SURAH;
+    script.parentNode.removeChild(script);
+    if (ahead !== mine) return;
+    var sources = sourcesFor(data, mine.number);
+    if (!/^https:/.test(sources[0].file)) return;        // saved on the TV: nothing to wait for
+    mine.data = { number: mine.number, name: data.name, english: data.english, verses: data.verses, sources: sources };
+    mine.audio = new ExactAudio(sources[0].file, 0, function () { mine.data.ready = true; }, dropAhead, true);
+  };
+  script.onerror = function () { script.parentNode.removeChild(script); };
+  script.src = 'quran/' + mine.number + '.js';
+  document.head.appendChild(script);
+}
+function startAhead() {                      // true if the fetched surah took over
+  var next = ahead;
+  if (!next || !next.data || !next.data.ready || next.number !== surah.number % 114 + 1 || next.reciter !== reciter) return false;
+  ahead = null;
+  release(player);
+  surah = next.data;
+  surah.source = 0;
+  surah.file = surah.sources[0].file;
+  surah.times = surah.sources[0].times;
+  offset = 0;
+  heard = -1;
+  moved = Date.now();
+  localStorage.setItem('quranPos', surah.number + ':0');
+  showReciter(surah.sources[0].who);
+  showAya(0);
+  player = wire(next.audio);
+  player.play();
+  return true;
+}
 function wire(p) {
-  p.onended = function () { setMark(surah.number, null); loadSurah(surah.number % 114 + 1, 0, 1); };
+  p.onended = function () { setMark(surah.number, null); if (!startAhead()) loadSurah(surah.number % 114 + 1, 0, 1); };
   p.onplaying = function () { $('quran').className = 'pill glass focus short playing'; };
   p.onpause = function () { $('quran').className = 'pill glass focus short'; };
   p.onerror = function () { if (player.getAttribute('src')) nextSource(); };
@@ -1159,11 +1211,11 @@ function playFrom(i) {
     var playing = player.play();
     if (playing && playing.catch) playing.catch(function () {});
   }
-  // Hassan Saleh's files are variable bitrate, so there is no exact byte to fetch.
-  var exact = i > 0 && /^https:/.test(loaded.file) && !/hassan-saleh/.test(loaded.file) &&
+  // Hassan Saleh's files are variable bitrate, so there is no exact byte to fetch mid-surah.
+  var exact = /^https:/.test(loaded.file) && !(i > 0 && /hassan-saleh/.test(loaded.file)) &&
     (window.AudioContext || window.webkitAudioContext);
   if (!exact) return plain();
-  offset = loaded.times[i].from;
+  offset = i > 0 ? loaded.times[i].from : 0;
   player = wire(new ExactAudio(loaded.file, offset, function () { loaded.ready = true; }, function () {
     release(player);
     offset = 0;
@@ -1174,6 +1226,7 @@ function closeQuran() {
   if (!player) return;
   var old = player;
   player = null;
+  dropAhead();
   hideList();
   clearInterval(ticker);
   asked++;
