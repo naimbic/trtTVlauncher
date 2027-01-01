@@ -299,7 +299,10 @@ pub fn update(app: &mut App) {
         open_surah(app, number, start);
     }
     match app.quran.player.poll() {
-        Some(Event::Started(id)) if Some(id) == app.quran.load_id => app.quran.ready = true,
+        Some(Event::Started(id)) if Some(id) == app.quran.load_id => {
+            app.quran.ready = true;
+            prefetch_next(app);
+        }
         Some(Event::Failed(id, _)) if Some(id) == app.quran.load_id => next_source(app),
         _ => {}
     }
@@ -338,6 +341,25 @@ fn follow(app: &mut App) {
     let times = &q.sources[q.source].times;
     let k = times.get(q.aya).map(|tt| word_at(tt, &s.verses[q.aya], t)).unwrap_or(-1);
     app.quran.word = k;
+}
+
+/// While a surah plays, download the next one in the background, so the recitation goes on
+/// without a pause when this one ends.
+fn prefetch_next(app: &App) {
+    let Some(current) = &app.quran.surah else { return };
+    let next = current.number % 114 + 1;
+    let (dir, reciter, online) = (app.dir.clone(), app.quran.reciter, app.quran.online);
+    if !online {
+        return;
+    }
+    std::thread::spawn(move || {
+        let Some(data) = assets::surah(&dir, next) else { return };
+        if let Some(src) = sources_for(&data, reciter, online).into_iter().next() {
+            if src.file.starts_with("http") {
+                let _ = crate::audio::download(&src.file, &std::sync::atomic::AtomicU32::new(0));
+            }
+        }
+    });
 }
 
 pub fn close(app: &mut App) {

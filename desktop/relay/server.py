@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""TRT Home remote API: passes commands from the phone app to home, and status back.
+"""trtTV remote API: passes commands from the phone app to home, and status back.
 
 Deploy it on a server that the phone and home can both reach (for example a Coolify subdomain
 with HTTPS). Nothing here talks to the TV: two "agents" at home connect out to this server and
 do the work:
   - "tvapp": the TRT Home app on the LG TV (with trt-remote.js added), for the app itself;
-  - "mac":   the TRT Home desktop app, for the TV (power, volume, inputs, remote keys) and as a
+  - "mac":   the trtTV desktop app, for the TV (power, volume, inputs, remote keys) and as a
              stand-in for app commands when the TV app isn't connected.
 Standard library only. Settings: REMOTE_TOKEN (required, at least 16 characters), PORT (8080).
 """
@@ -142,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 agent = route(cmd)
                 if agent is None:
-                    return self.reply(503, {"error": "Nothing at home is connected: open TRT Home on the TV or the Mac"})
+                    return self.reply(503, {"error": "Nothing at home is connected: open TRT Home on the TV or trtTV on the Mac"})
                 if len(queues[agent]) >= MAX_QUEUE:
                     queues[agent].popleft()
                 rid = uuid.uuid4().hex[:12]
@@ -177,7 +177,7 @@ def main():
         sys.exit("Set REMOTE_TOKEN to a secret of at least 16 characters.")
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     server.daemon_threads = True
-    print("TRT Home remote API on port %d" % PORT, flush=True)
+    print("trtTV remote API on port %d" % PORT, flush=True)
     server.serve_forever()
 
 

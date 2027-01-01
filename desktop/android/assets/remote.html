@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>TRT Remote</title>
+<title>trtTV Remote</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { overflow-x: hidden; max-width: 100%; background: #05080c; color: #fff; font-family: -apple-system, Roboto, "Segoe UI", sans-serif; }
@@ -60,9 +60,9 @@
 </head>
 <body>
 <header>
-  <h1>TRT <span>Remote</span></h1>
+  <h1>trt<span>TV</span> Remote</h1>
   <div class="chips"><span class="chip" id="chipDirect">TV</span><span class="chip" id="chipTv">TV app</span><span class="chip" id="chipMac">Mac</span></div>
-  <button class="icon" onclick="location.href='trt://home'" aria-label="TRT Home on this phone">⌂</button>
+  <button class="icon" onclick="location.href='trt://home'" aria-label="trtTV home screen on this phone">⌂</button>
   <button class="icon" onclick="openSetup()" aria-label="Settings">⚙</button>
 </header>
 
@@ -184,14 +184,14 @@
   <label>Key (the REMOTE_TOKEN set on the server)</label>
   <input id="token" type="password" autocapitalize="off">
   <div class="row"><button class="b gold" onclick="saveSetup()">Save the API</button></div>
-  <p class="note">Works from anywhere. At home, the TRT Home app on the TV (with trt-remote.js) and the TRT Home
+  <p class="note">Works from anywhere. At home, the TRT Home app on the TV (with trt-remote.js) and the trtTV
     app on your Mac connect to this address and carry out what you press: the TV app for the Quran, adhan and
     city, the Mac for power, volume, inputs and the arrows.</p>
  </div>
  <div class="row"><button class="b" onclick="closeSetup()">Back to the remote</button></div>
 </div>
 
-<p class="note" style="text-align:center;margin-top:18px">TRT Remote · version 1.4.0</p>
+<p class="note" style="text-align:center;margin-top:18px">trtTV Remote · version 1.5.0</p>
 <div id="toast"></div>
 <script>
 var CFG = { url: localStorage.getItem('url') || '', token: localStorage.getItem('token') || '' };

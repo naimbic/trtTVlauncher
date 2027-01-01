@@ -4,8 +4,8 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("packaging/icon.ico");
-        res.set("ProductName", "TRT Home");
-        res.set("FileDescription", "TRT Home: prayer times, adhan and Quran");
+        res.set("ProductName", "trtTV");
+        res.set("FileDescription", "trtTV: prayer times, adhan and Quran");
         res.set("CompanyName", "trtdigital.ma");
         if std::env::var("HOST").map(|h| !h.contains("windows")).unwrap_or(false) {
             res.set_toolkit_path("/opt/homebrew/bin");

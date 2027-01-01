@@ -15,7 +15,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 /**
- * TRT Home on the phone or an Android TV box: the TV app itself (assets/tv/index.html) in a 16:9
+ * trtTV on the phone or an Android TV box: the TV app itself (assets/tv/index.html) in a 16:9
  * frame, full screen and landscape, with the screen kept on like a TV home screen.
  */
 public class HomeActivity extends Activity {

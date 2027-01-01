@@ -1,4 +1,4 @@
-//! TRT Home for Mac and Windows: the LG TV home screen (prayer times, adhan, Quran read-along,
+//! trtTV for Mac and Windows: the LG TV home screen (prayer times, adhan, Quran read-along,
 //! mosque photos, Hijri events) as a desktop app, with a remote for the TV itself.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -45,7 +45,7 @@ fn main() -> eframe::Result<()> {
     let cfg = config::Config::load();
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("TRT Home")
+        .with_title("trtTV")
         .with_inner_size([1280.0, 720.0])
         .with_min_inner_size([640.0, 360.0]);
     if let Some(icon) = assets::load_image(&assets::asset_dir().join("app-icon.png"), 256) {
@@ -70,5 +70,5 @@ fn main() -> eframe::Result<()> {
             builder.with_activate_ignoring_other_apps(false);
         }));
     }
-    eframe::run_native("TRT Home", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, screenshot, show, run_for)))))
+    eframe::run_native("trtTV", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, screenshot, show, run_for)))))
 }

@@ -13,7 +13,7 @@ cp "$TV"/audio/alafasy/*.mp3 assets/audio/ 2>/dev/null || echo "no offline recit
 cp "$TV"/faces/* assets/faces/ 2>/dev/null || true
 cp "$TV"/adhan.mp3 assets/ 2>/dev/null || echo "no adhan.mp3: add your own recording"
 cp "$TV"/mosques.js "$TV"/daily.js "$TV"/hijri.js "$TV"/surahs.js assets/
-# Android: the TV app itself is the phone's TRT Home screen.
+# Android: the TV app itself is the phone's trtTV home screen.
 rm -rf android/assets/tv && mkdir -p android/assets/tv/audio
 cp -R "$TV"/index.html "$TV"/photos "$TV"/quran "$TV"/fonts "$TV"/hijri.js "$TV"/daily.js "$TV"/mosques.js "$TV"/surahs.js "$TV"/logo.png android/assets/tv/
 cp -R "$TV"/faces android/assets/tv/ 2>/dev/null || true

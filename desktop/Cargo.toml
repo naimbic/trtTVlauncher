@@ -1,11 +1,11 @@
 [package]
-name = "trt-home"
+name = "trttv"
 version = "1.0.0"
 edition = "2021"
-description = "TRT Home: prayer times, adhan, Quran read-along and LG TV remote for Mac and Windows"
+description = "trtTV: prayer times, adhan, Quran read-along and LG TV remote for Mac and Windows"
 
 [[bin]]
-name = "trt-home"
+name = "trttv"
 path = "src/main.rs"
 
 [dependencies]

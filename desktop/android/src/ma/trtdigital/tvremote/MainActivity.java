@@ -8,7 +8,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** TRT Remote: the remote screen (assets/remote.html) in a full-screen web view. */
+/** trtTV Remote: the remote screen (assets/remote.html) in a full-screen web view. */
 public class MainActivity extends Activity {
     private WebView web;
 

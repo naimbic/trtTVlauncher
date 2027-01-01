@@ -1,4 +1,4 @@
-# TRT Home — rules and numbers, with where they come from
+# trtTV — rules and numbers, with where they come from
 
 ## How this was read
 - **`tv` (the control script)** is Python, not machine code: `core_target_open` opens it as text and the

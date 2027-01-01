@@ -197,7 +197,7 @@ pub fn download(url: &str, progress: &AtomicU32) -> Result<PathBuf, String> {
         .build();
     let resp = agent.get(url).call().map_err(|e| e.to_string())?;
     let total: u64 = resp.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let part = path.with_extension("part");
+    let part = path.with_extension(format!("part{}", fastrand::u32(..)));
     let mut out = File::create(&part).map_err(|e| e.to_string())?;
     let mut reader = resp.into_reader();
     let mut buf = vec![0u8; 64 * 1024];
@@ -221,4 +221,42 @@ pub fn download(url: &str, progress: &AtomicU32) -> Result<PathBuf, String> {
     std::fs::rename(&part, &path).map_err(|e| e.to_string())?;
     progress.store(100, Ordering::Relaxed);
     Ok(path)
+}
+
+#[cfg(test)]
+mod reciter_tests {
+    use super::*;
+    /// Downloads each reciter's recording of a short surah and decodes it to the end, the way
+    /// playback does: a recording that stops early or won't decode would stop the recitation.
+    #[test]
+    #[ignore]
+    fn every_reciter_plays_to_the_end() {
+        let dir = crate::assets::asset_dir();
+        let mut report = Vec::new();
+        for number in [112usize, 97] {
+            let s = crate::assets::surah(&dir, number).expect("surah file");
+            for (who, rec) in &s.audio {
+                for (label, r) in [("main", Some(rec)), ("backup", rec.backup.as_deref())] {
+                    let Some(r) = r else { continue };
+                    let expected = r.times.last().map(|t| t.to).unwrap_or(0.0) / 1000.0;
+                    let progress = AtomicU32::new(0);
+                    let outcome = download(&r.file, &progress).and_then(|path| {
+                        let dec = Decoder::new(BufReader::new(File::open(path).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
+                        let rate = dec.sample_rate() as f64;
+                        let ch = dec.channels() as f64;
+                        let n = dec.count() as f64;
+                        Ok(n / rate / ch)
+                    });
+                    let line = match outcome {
+                        Ok(secs) => format!("{number:>3} {who:<16} {label:<6} plays {secs:6.1}s (last aya ends {expected:6.1}s) {}",
+                            if secs + 1.0 >= expected { "OK" } else { "STOPS EARLY" }),
+                        Err(e) => format!("{number:>3} {who:<16} {label:<6} FAILS: {e}"),
+                    };
+                    println!("{line}");
+                    report.push(line);
+                }
+            }
+        }
+        assert!(report.iter().all(|l| !l.contains("STOPS EARLY")), "a recording stops early");
+    }
 }

@@ -1,4 +1,4 @@
-/* TRT Home phone remote: lets the TV app take orders from your remote API (relay/server.py).
+/* trtTV phone remote: lets the TV app take orders from your remote API (relay/server.py).
  * Add to the TV app: copy this file next to index.html, put
  *   <script src="trt-remote.js"></script>
  * just before </body> (after the main script), set the two values below, then package and install
