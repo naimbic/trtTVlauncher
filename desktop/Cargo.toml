@@ -1,0 +1,42 @@
+[package]
+name = "trt-home"
+version = "1.0.0"
+edition = "2021"
+description = "TRT Home: prayer times, adhan, Quran read-along and LG TV remote for Mac and Windows"
+
+[[bin]]
+name = "trt-home"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23.1"
+chrono = "0.4.46"
+cosmic-text = "0.19.0"
+dirs = "7.0.0"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "accesskit", "wayland", "x11"] }
+egui = "0.31"
+fastrand = "2.5.0"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+native-tls = "0.2.18"
+resvg = { version = "0.51.0", default-features = false }
+rodio = { version = "0.20", default-features = false, features = ["symphonia-mp3"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+ureq = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = "0.30"
+
+[profile.release]
+opt-level = 3
+strip = true
+lto = "thin"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[build-dependencies]
+winresource = "0.1.34"

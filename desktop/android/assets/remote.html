@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TRT Remote</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { overflow-x: hidden; max-width: 100%; background: #05080c; color: #fff; font-family: -apple-system, Roboto, "Segoe UI", sans-serif; }
+  body { padding: 14px 14px 30px; background: linear-gradient(180deg, #0b1830 0%, #05080c 60%) fixed; min-height: 100vh; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+  header .chips { margin-left: auto; }
+  h1 { font-size: 18px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+  h1 span { color: #ffd86b; }
+  .chips { display: flex; gap: 4px; }
+  .chip { white-space: nowrap; font-size: 10px; padding: 4px 7px; border-radius: 20px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.6); }
+  .chip.on { background: rgba(120,220,150,.18); color: #9ff0b8; }
+  .chip.on:before { content: "● "; }
+  .chip:not(.on):before { content: "○ "; }
+  .icon { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; font-size: 18px; }
+  .card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 22px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #9fd8ff; font-weight: 700; margin-bottom: 10px; }
+  .next { display: flex; align-items: center; gap: 14px; }
+  .next .big { background: rgba(255,255,255,.88); color: #0b1118; border-radius: 18px; padding: 10px 14px; text-align: center; min-width: 104px; }
+  .next .big b { display: block; font-size: 30px; line-height: 1.1; }
+  .next .big small { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .next .in { color: #1d4ed8; font-size: 11px; font-weight: 700; }
+  .times { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 13px; }
+  .times div { display: flex; justify-content: space-between; color: rgba(255,255,255,.8); }
+  .times b { color: #fff; }
+  .hijri { color: #ffe1a0; font-size: 13px; margin-top: 10px; direction: rtl; text-align: center; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row > * { flex: 1; min-width: 0; }
+  button.b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: 16px; padding: 13px 6px; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); }
+  button.b:active, .icon:active, .pad button:active { background: rgba(255,255,255,.85); color: #0b1118; transform: scale(.97); }
+  button.gold { background: #ffd86b; color: #0b1530; }
+  button.red { background: rgba(255,90,90,.2); color: #ffb3b3; }
+  .now { display: flex; align-items: center; gap: 12px; }
+  .now .ar { font-size: 22px; color: #ffe7a3; font-weight: 700; }
+  .now .en { font-size: 13px; color: rgba(255,255,255,.7); }
+  .now .state { margin-left: auto; font-size: 12px; color: #ffd86b; text-align: right; }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px auto 0; max-width: 260px; }
+  .pad button { height: 58px; border: 0; border-radius: 18px; background: rgba(255,255,255,.1); color: #fff; font-size: 20px; }
+  .pad .ok { background: #ffd86b; color: #0b1530; font-weight: 800; font-size: 16px; border-radius: 50%; }
+  select, input { width: 100%; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.3); color: #fff; font-size: 15px; }
+  label { display: block; font-size: 12px; color: rgba(255,255,255,.6); margin: 10px 0 4px; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 90%; background: rgba(20,30,50,.96); border: 1px solid rgba(255,255,255,.2); padding: 10px 16px; border-radius: 22px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; }
+  #toast.on { opacity: 1; }
+  #setup { display: none; }
+  body.setup #setup { display: block; }
+  body.setup #main { display: none; }
+  .note { font-size: 12px; color: rgba(255,255,255,.55); line-height: 1.5; margin-top: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .grid button { border: 0; border-radius: 14px; padding: 12px 4px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grid button.input { background: rgba(159,216,255,.16); color: #cfeaff; }
+  .grid button:active { background: #ffd86b; color: #0b1530; }
+  .connect { border-color: rgba(255,216,107,.55); background: rgba(255,216,107,.08); }
+  .last { font-size: 11px; color: rgba(255,255,255,.45); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TRT <span>Remote</span></h1>
+  <div class="chips"><span class="chip" id="chipDirect">TV</span><span class="chip" id="chipTv">TV app</span><span class="chip" id="chipMac">Mac</span></div>
+  <button class="icon" onclick="location.href='trt://home'" aria-label="TRT Home on this phone">⌂</button>
+  <button class="icon" onclick="openSetup()" aria-label="Settings">⚙</button>
+</header>
+
+<div id="main">
+  <div class="card connect" id="connectCard">
+    <h2>Connect your TV</h2>
+    <p class="note" style="margin-top:0">Your phone and your LG TV must be on the same Wi-Fi, and the TV switched on.</p>
+    <div class="row"><button class="b gold" onclick="findTv(true)">📺 Find my TV</button></div>
+    <div class="row" id="foundMain"></div>
+    <div class="row"><button class="b" onclick="openSetup()">Type the TV's address</button></div>
+  </div>
+  <div class="card" id="cityCard">
+    <h2 id="cityName">Prayer times</h2>
+    <div class="next">
+      <div class="big"><small id="nextName">—</small><b id="nextTime">--:--</b><div class="in" id="nextIn"></div></div>
+      <div class="times" id="times"></div>
+    </div>
+    <div class="hijri" id="hijri"></div>
+  </div>
+
+  <div class="card">
+    <h2>Quran</h2>
+    <div class="now">
+      <div><div class="ar" id="qAr">—</div><div class="en" id="qEn">Not playing</div></div>
+      <div class="state" id="qState"></div>
+    </div>
+    <div class="row">
+      <button class="b" onclick="cmd('app.quran.prev')">⏮</button>
+      <button class="b gold" onclick="cmd('app.quran.toggle')">▶ ❚❚</button>
+      <button class="b" onclick="cmd('app.quran.next')">⏭</button>
+    </div>
+    <div class="row">
+      <select id="surah" style="flex:3"><option value="1">1 · Al-Fatihah · الفاتحة</option><option value="2">2 · Al-Baqarah · البقرة</option><option value="3">3 · Ali 'Imran · آل عمران</option><option value="4">4 · An-Nisa · النساء</option><option value="5">5 · Al-Ma'idah · المائدة</option><option value="6">6 · Al-An'am · الأنعام</option><option value="7">7 · Al-A'raf · الأعراف</option><option value="8">8 · Al-Anfal · الأنفال</option><option value="9">9 · At-Tawbah · التوبة</option><option value="10">10 · Yunus · يونس</option><option value="11">11 · Hud · هود</option><option value="12">12 · Yusuf · يوسف</option><option value="13">13 · Ar-Ra'd · الرعد</option><option value="14">14 · Ibrahim · ابراهيم</option><option value="15">15 · Al-Hijr · الحجر</option><option value="16">16 · An-Nahl · النحل</option><option value="17">17 · Al-Isra · الإسراء</option><option value="18">18 · Al-Kahf · الكهف</option><option value="19">19 · Maryam · مريم</option><option value="20">20 · Taha · طه</option><option value="21">21 · Al-Anbya · الأنبياء</option><option value="22">22 · Al-Hajj · الحج</option><option value="23">23 · Al-Mu'minun · المؤمنون</option><option value="24">24 · An-Nur · النور</option><option value="25">25 · Al-Furqan · الفرقان</option><option value="26">26 · Ash-Shu'ara · الشعراء</option><option value="27">27 · An-Naml · النمل</option><option value="28">28 · Al-Qasas · القصص</option><option value="29">29 · Al-'Ankabut · العنكبوت</option><option value="30">30 · Ar-Rum · الروم</option><option value="31">31 · Luqman · لقمان</option><option value="32">32 · As-Sajdah · السجدة</option><option value="33">33 · Al-Ahzab · الأحزاب</option><option value="34">34 · Saba · سبإ</option><option value="35">35 · Fatir · فاطر</option><option value="36">36 · Ya-Sin · يس</option><option value="37">37 · As-Saffat · الصافات</option><option value="38">38 · Sad · ص</option><option value="39">39 · Az-Zumar · الزمر</option><option value="40">40 · Ghafir · غافر</option><option value="41">41 · Fussilat · فصلت</option><option value="42">42 · Ash-Shuraa · الشورى</option><option value="43">43 · Az-Zukhruf · الزخرف</option><option value="44">44 · Ad-Dukhan · الدخان</option><option value="45">45 · Al-Jathiyah · الجاثية</option><option value="46">46 · Al-Ahqaf · الأحقاف</option><option value="47">47 · Muhammad · محمد</option><option value="48">48 · Al-Fath · الفتح</option><option value="49">49 · Al-Hujurat · الحجرات</option><option value="50">50 · Qaf · ق</option><option value="51">51 · Adh-Dhariyat · الذاريات</option><option value="52">52 · At-Tur · الطور</option><option value="53">53 · An-Najm · النجم</option><option value="54">54 · Al-Qamar · القمر</option><option value="55">55 · Ar-Rahman · الرحمن</option><option value="56">56 · Al-Waqi'ah · الواقعة</option><option value="57">57 · Al-Hadid · الحديد</option><option value="58">58 · Al-Mujadila · المجادلة</option><option value="59">59 · Al-Hashr · الحشر</option><option value="60">60 · Al-Mumtahanah · الممتحنة</option><option value="61">61 · As-Saf · الصف</option><option value="62">62 · Al-Jumu'ah · الجمعة</option><option value="63">63 · Al-Munafiqun · المنافقون</option><option value="64">64 · At-Taghabun · التغابن</option><option value="65">65 · At-Talaq · الطلاق</option><option value="66">66 · At-Tahrim · التحريم</option><option value="67">67 · Al-Mulk · الملك</option><option value="68">68 · Al-Qalam · القلم</option><option value="69">69 · Al-Haqqah · الحاقة</option><option value="70">70 · Al-Ma'arij · المعارج</option><option value="71">71 · Nuh · نوح</option><option value="72">72 · Al-Jinn · الجن</option><option value="73">73 · Al-Muzzammil · المزمل</option><option value="74">74 · Al-Muddaththir · المدثر</option><option value="75">75 · Al-Qiyamah · القيامة</option><option value="76">76 · Al-Insan · الانسان</option><option value="77">77 · Al-Mursalat · المرسلات</option><option value="78">78 · An-Naba · النبإ</option><option value="79">79 · An-Nazi'at · النازعات</option><option value="80">80 · 'Abasa · عبس</option><option value="81">81 · At-Takwir · التكوير</option><option value="82">82 · Al-Infitar · الإنفطار</option><option value="83">83 · Al-Mutaffifin · المطففين</option><option value="84">84 · Al-Inshiqaq · الإنشقاق</option><option value="85">85 · Al-Buruj · البروج</option><option value="86">86 · At-Tariq · الطارق</option><option value="87">87 · Al-A'la · الأعلى</option><option value="88">88 · Al-Ghashiyah · الغاشية</option><option value="89">89 · Al-Fajr · الفجر</option><option value="90">90 · Al-Balad · البلد</option><option value="91">91 · Ash-Shams · الشمس</option><option value="92">92 · Al-Layl · الليل</option><option value="93">93 · Ad-Duhaa · الضحى</option><option value="94">94 · Ash-Sharh · الشرح</option><option value="95">95 · At-Tin · التين</option><option value="96">96 · Al-'Alaq · العلق</option><option value="97">97 · Al-Qadr · القدر</option><option value="98">98 · Al-Bayyinah · البينة</option><option value="99">99 · Az-Zalzalah · الزلزلة</option><option value="100">100 · Al-'Adiyat · العاديات</option><option value="101">101 · Al-Qari'ah · القارعة</option><option value="102">102 · At-Takathur · التكاثر</option><option value="103">103 · Al-'Asr · العصر</option><option value="104">104 · Al-Humazah · الهمزة</option><option value="105">105 · Al-Fil · الفيل</option><option value="106">106 · Quraysh · قريش</option><option value="107">107 · Al-Ma'un · الماعون</option><option value="108">108 · Al-Kawthar · الكوثر</option><option value="109">109 · Al-Kafirun · الكافرون</option><option value="110">110 · An-Nasr · النصر</option><option value="111">111 · Al-Masad · المسد</option><option value="112">112 · Al-Ikhlas · الإخلاص</option><option value="113">113 · Al-Falaq · الفلق</option><option value="114">114 · An-Nas · الناس</option></select>
+      <button class="b gold" onclick="cmd('app.quran.surah', {n: +$('surah').value})">Play</button>
+    </div>
+    <div class="row">
+      <button class="b" onclick="cmd('app.quran.reciter')">Reciter</button>
+      <button class="b" onclick="cmd('app.quran.open')">Open</button>
+      <button class="b red" onclick="cmd('app.quran.close')">Close</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>TV</h2>
+    <div class="row">
+      <button class="b" onclick="cmd('tv.power_on')">⏻ On</button>
+      <button class="b red" onclick="cmd('tv.power_off')">⏻ Off</button>
+    </div>
+    <div class="row">
+      <button class="b" onclick="cmd('tv.volume_down')">🔉 −</button>
+      <button class="b" onclick="cmd('tv.mute')">Mute</button>
+      <button class="b" onclick="cmd('tv.unmute')">Sound</button>
+      <button class="b" onclick="cmd('tv.volume_up')">🔊 +</button>
+    </div>
+    <div class="pad" style="margin-top:12px">
+      <span></span><button onclick="key('UP')">▲</button><span></span>
+      <button onclick="key('LEFT')">◀</button><button class="ok" onclick="key('ENTER')">OK</button><button onclick="key('RIGHT')">▶</button>
+      <button onclick="key('BACK')">↩</button><button onclick="key('DOWN')">▼</button><button onclick="key('HOME')">⌂</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="b gold" onclick="cmd('tv.home')">TRT Home</button>
+      <button class="b" onclick="cmd('tv.ps5')">PS5</button>
+      <button class="b" onclick="cmd('tv.live')">Live TV</button>
+    </div>
+    <div class="last" id="tvLast"></div>
+  </div>
+
+  <div class="card">
+    <h2>Apps &amp; inputs</h2>
+    <div class="row"><button class="b" onclick="loadApps()">Show the TV's apps and inputs</button></div>
+    <div id="apps" class="grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>Home screen</h2>
+    <div class="row">
+      <button class="b" onclick="cmd('app.adhan.preview')">Preview adhan</button>
+      <button class="b" onclick="cmd('app.adhan.stop')">Stop adhan</button>
+    </div>
+    <div class="row">
+      <button class="b" onclick="cmd('app.intro')">Today's aya</button>
+      <button class="b" onclick="cmd('app.events')">Events</button>
+      <button class="b" onclick="cmd('tv.adhan_test')">Adhan on TV</button>
+    </div>
+    <label>City</label>
+    <select id="city" onchange="cmd('app.city', {n: +this.value})">
+      <option value="0">Agadir</option><option value="1">Casablanca</option><option value="2">Rabat</option>
+      <option value="3">Marrakesh</option><option value="4">Fez</option><option value="5">Tangier</option><option value="6">Oujda</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <h2>Send to the TV</h2>
+    <input id="msg" placeholder="Message to show on the TV">
+    <div class="row"><button class="b" onclick="sendText('tv.message', 'msg', 'text')">Show message</button></div>
+    <input id="link" placeholder="Web page or YouTube link" style="margin-top:10px" inputmode="url">
+    <div class="row"><button class="b" onclick="sendText('tv.open_url', 'link', 'url')">Open on the TV</button></div>
+  </div>
+</div>
+
+<div id="setup">
+ <div class="card">
+  <h2>Your TV · home Wi-Fi</h2>
+  <div class="row"><button class="b gold" onclick="findTv(false)">📺 Find my TV</button></div>
+  <div class="row" id="found"></div>
+  <label>TV address</label>
+  <input id="tvip" placeholder="192.168.1.50" inputmode="decimal" autocapitalize="off">
+  <label>TV MAC address (to turn it on; filled in when you pair)</label>
+  <input id="tvmac" placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off">
+  <div class="row"><button class="b gold" onclick="pairTv()">Pair with the TV</button></div>
+  <p class="note">The phone controls the TV directly when it's on the same Wi-Fi: on/off, volume, arrows, apps,
+    inputs, PS5, Live TV, and opening the Quran, the adhan preview or today's aya in TRT Home. The first time,
+    accept the request that appears on the TV. For "on", turn on "Mobile TV On" / "Wake on LAN" in the TV's settings.</p>
+ </div>
+ <div class="card">
+  <h2>From anywhere · optional</h2>
+  <label>Your remote API address</label>
+  <input id="url" placeholder="https://remote.yourdomain.com" inputmode="url" autocapitalize="off">
+  <label>Key (the REMOTE_TOKEN set on the server)</label>
+  <input id="token" type="password" autocapitalize="off">
+  <div class="row"><button class="b gold" onclick="saveSetup()">Save the API</button></div>
+  <p class="note">Works from anywhere. At home, the TRT Home app on the TV (with trt-remote.js) and the TRT Home
+    app on your Mac connect to this address and carry out what you press: the TV app for the Quran, adhan and
+    city, the Mac for power, volume, inputs and the arrows.</p>
+ </div>
+ <div class="row"><button class="b" onclick="closeSetup()">Back to the remote</button></div>
+</div>
+
+<p class="note" style="text-align:center;margin-top:18px">TRT Remote · version 1.4.0</p>
+<div id="toast"></div>
+<script>
+var CFG = { url: localStorage.getItem('url') || '', token: localStorage.getItem('token') || '' };
+var visible = true, timer = null, toastTimer = null;
+function $(id) { return document.getElementById(id); }
+function toast(t) { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').className = ''; }, 2600); }
+function api(method, path, body) {
+  var ctrl = new AbortController(); var stop = setTimeout(function () { ctrl.abort(); }, 12000);
+  return fetch(CFG.url.replace(/\/$/, '') + path, {
+    method: method, signal: ctrl.signal,
+    headers: { 'Authorization': 'Bearer ' + CFG.token, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    clearTimeout(stop);
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      if (r.status === 401) throw new Error('Wrong key');
+      if (!r.ok) throw new Error(d.error || ('Error ' + r.status));
+      return d;
+    });
+  });
+}
+// Straight to the TV on the home Wi-Fi (window.TV, in the Android app), else through your API.
+var HAS_TV = !!window.TV, TVS = HAS_TV ? JSON.parse(TV.settings() || '{}') : {}, seq = 0, waiting = {};
+function direct() { return HAS_TV && !!TVS.ip; }
+function tvRun(name, arg) {
+  return new Promise(function (ok, fail) {
+    var id = 'c' + (++seq); waiting[id] = { ok: ok, fail: fail };
+    TV.run(id, name, JSON.stringify(arg || {}));
+  });
+}
+window.tvDone = function (id, ok, msg) { var w = waiting[id]; if (!w) return; delete waiting[id]; if (ok) w.ok(msg); else w.fail(new Error(msg)); };
+window.tvNote = function (t) { toast(t); };
+function viaApi(name, arg) {
+  api('POST', '/api/command', { cmd: name, arg: arg }).then(function (d) {
+    toast(d.done ? (d.ok ? '✓ ' : '✗ ') + (d.message || 'Done') : 'Sent (no answer yet)');
+    setTimeout(refresh, 700);
+  }).catch(function (e) { toast(e.name === 'AbortError' ? 'No answer from the API' : e.message); });
+}
+function cmd(name, arg) {
+  if (navigator.vibrate) navigator.vibrate(12);
+  if (direct()) {
+    tvRun(name, arg).then(function (m) { toast('✓ ' + m); setTimeout(refresh, 600); }).catch(function (e) {
+      if (CFG.url) return viaApi(name, arg);          // away from home, or a button only the TV app can do
+      toast(e.message === 'NEEDS_API' ? 'This button needs the TV app connected through your API (⚙)' : e.message);
+    });
+  } else if (CFG.url) viaApi(name, arg);
+  else openSetup();
+}
+function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+function loadApps() {
+  if (!direct()) return toast('Pair the phone with your TV first (⚙)');
+  toast('Asking the TV…');
+  tvRun('tv.apps', {}).then(function (t) {
+    var d = JSON.parse(t), box = $('apps'); box.innerHTML = '';
+    (d.inputs || []).forEach(function (i) {
+      var b = document.createElement('button'); b.className = 'input'; b.textContent = i.label || i.id;
+      b.onclick = function () { cmd('tv.input', { id: i.id }); }; box.appendChild(b);
+    });
+    (d.apps || []).forEach(function (a) {
+      var b = document.createElement('button'); b.textContent = a.title;
+      b.onclick = function () { cmd('tv.launch', { id: a.id }); }; box.appendChild(b);
+    });
+  }).catch(function (e) { toast(e.message); });
+}
+// main = true: from the main screen's card; one TV found is paired straight away.
+function findTv(main) {
+  if (!HAS_TV) return toast('Finding the TV works in the Android app');
+  toast('Looking for your TV…');
+  var id = 'f' + (++seq);
+  waiting[id] = { ok: function (list) {
+    var ips = JSON.parse(list), box = $(main ? 'foundMain' : 'found'); box.innerHTML = '';
+    ips.forEach(function (ip) {
+      var b = document.createElement('button'); b.className = 'b'; b.textContent = 'TV at ' + ip;
+      b.onclick = function () { $('tvip').value = ip; if (main) pairTv(); };
+      box.appendChild(b);
+    });
+    if (ips.length === 1) { $('tvip').value = ips[0]; if (main) return pairTv(); }
+    toast(ips.length === 1 ? 'Found your TV' : ips.length + ' TVs found: pick one');
+  }, fail: function (e) { toast(e.message + ' You can type its address instead.'); } };
+  TV.find(id);
+}
+function pairTv() {
+  if (!HAS_TV) return toast('Pairing works in the Android app');
+  var ip = $('tvip').value.trim();
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return toast('Type the TV address, like 192.168.1.50');
+  TV.save(ip, $('tvmac').value.trim());
+  TVS = JSON.parse(TV.settings() || '{}');
+  toast('Connecting… accept the request on the TV');
+  tvRun('tv.pair', {}).then(function (m) {
+    TVS = JSON.parse(TV.settings() || '{}');
+    $('tvmac').value = TVS.mac || $('tvmac').value;
+    toast('✓ ' + m); closeSetup(); refresh();
+  }).catch(function (e) { toast(e.message); });
+}
+function key(k) { cmd('tv.key', { name: k }); }
+function sendText(c, id, field) {
+  var v = $(id).value.trim(); if (!v) return;
+  var a = {}; a[field] = v; cmd(c, a); if (c === 'tv.message') $(id).value = '';
+}
+function show(s) {
+  var mac = s.agents.mac, tvapp = s.agents.tvapp;
+  $('chipMac').className = 'chip' + (mac.online ? ' on' : '');
+  $('chipTv').className = 'chip' + (tvapp.online ? ' on' : '');
+  var m = mac.status || {}, t = tvapp.status || {};
+  $('cityName').textContent = 'Prayer times · ' + (t.city || m.city || '');
+  var next = m.next || t.next;
+  if (next) { $('nextName').textContent = next.name; $('nextTime').textContent = next.time; $('nextIn').textContent = m.next ? (m.next['in'] || '') : ''; }
+  $('times').innerHTML = (m.prayers || []).map(function (p) { return '<div><span>' + p.name + '</span><b>' + p.time + '</b></div>'; }).join('');
+  $('hijri').textContent = m.hijri || '';
+  var q = t.quran;
+  if (q && q.open && q.surah) {
+    $('qAr').textContent = q.ar; $('qEn').textContent = q.name + ' · aya ' + q.aya + ' / ' + q.total;
+    $('qState').textContent = (q.playing ? 'Playing' : 'Paused') + '\n' + q.reciter;
+  } else {
+    $('qAr').textContent = '—'; $('qEn').textContent = tvapp.online ? 'Not playing' : 'TV app not connected'; $('qState').textContent = '';
+  }
+  var idx = ['Agadir', 'Casablanca', 'Rabat', 'Marrakesh', 'Fez', 'Tangier', 'Oujda'].indexOf(t.city || m.city);
+  if (idx >= 0 && document.activeElement !== $('city')) $('city').value = idx;
+  if (!direct()) $('tvLast').textContent = m.tv && m.tv.last ? 'TV: ' + m.tv.last : (mac.online ? '' : 'Pair the phone with your TV (⚙) for power, volume and arrows.');
+}
+function refresh() {
+  if (!visible) return;
+  $('connectCard').style.display = direct() ? 'none' : '';
+  if (direct()) tvRun('tv.status', {}).then(function (t) {
+    var s = JSON.parse(t); $('chipDirect').className = 'chip on';
+    $('tvLast').textContent = 'TV: volume ' + s.volume + (s.muted ? ' (muted)' : '') + (s.app === 'ma.trtdigital.tvhome' ? ' · TRT Home on screen' : '');
+  }).catch(function () { $('chipDirect').className = 'chip'; });
+  else $('chipDirect').className = 'chip';
+  if (!CFG.url) { $('cityCard').style.display = 'none'; return; }
+  $('cityCard').style.display = '';
+  api('GET', '/api/status').then(show).catch(function (e) {
+    $('chipMac').className = 'chip'; $('chipTv').className = 'chip';
+    if (!direct()) $('tvLast').textContent = e.message === 'Wrong key' ? 'The key is wrong: check it in ⚙' : 'Can\'t reach the API';
+  });
+}
+function openSetup() {
+  $('url').value = CFG.url; $('token').value = CFG.token;
+  $('tvip').value = TVS.ip || ''; $('tvmac').value = TVS.mac || '';
+  document.body.className = 'setup';
+}
+function closeSetup() { document.body.className = ''; }
+function saveSetup() {
+  CFG.url = $('url').value.trim(); CFG.token = $('token').value.trim();
+  if (CFG.url && !/^https?:\/\//.test(CFG.url)) CFG.url = 'https://' + CFG.url;
+  localStorage.setItem('url', CFG.url); localStorage.setItem('token', CFG.token);
+  if (!CFG.url) return toast('API removed: the phone uses the TV directly');
+  api('GET', '/api/status').then(function (s) { closeSetup(); show(s); toast('Connected'); })
+    .catch(function (e) { toast(e.message === 'Wrong key' ? 'Wrong key' : 'Can\'t reach that address'); });
+}
+window.goBack = function () { if (document.body.className === 'setup' && (CFG.url || direct())) { closeSetup(); return true; } return false; };
+window.appVisible = function (v) { visible = v; if (v) refresh(); };
+refresh();
+timer = setInterval(refresh, 5000);
+</script>
+</body>
+</html>

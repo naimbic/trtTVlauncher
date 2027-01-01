@@ -1,0 +1,412 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "Fajr sun angle",
+   "group": "prayer times",
+   "value": 19,
+   "unit": "deg below horizon",
+   "source": "fn:index.html#inline-3#prayerTimes@14 (file 385); pyc#14 prayer_times@202"
+  },
+  {
+   "name": "Isha sun angle",
+   "group": "prayer times",
+   "value": 17,
+   "unit": "deg below horizon",
+   "source": "fn:index.html#inline-3#prayerTimes@14 (file 385); pyc#14 prayer_times@202"
+  },
+  {
+   "name": "Sunset altitude",
+   "group": "prayer times",
+   "value": -0.833,
+   "unit": "deg",
+   "source": "fn:index.html#inline-3#prayerTimes@14 (file 385)"
+  },
+  {
+   "name": "Dhuhr offset",
+   "group": "prayer times",
+   "value": 5,
+   "unit": "min",
+   "source": "fn:index.html#inline-3#prayerTimes@14; pyc#14 docstring"
+  },
+  {
+   "name": "Maghrib offset",
+   "group": "prayer times",
+   "value": 5,
+   "unit": "min",
+   "source": "fn:index.html#inline-3#prayerTimes@14; pyc#14 docstring"
+  },
+  {
+   "name": "Asr shadow factor",
+   "group": "prayer times",
+   "value": 1,
+   "source": "fn:index.html#inline-3#prayerTimes@14 asrAlt"
+  },
+  {
+   "name": "Default city",
+   "group": "prayer times",
+   "value": "Agadir 30.43, -9.60",
+   "source": "CITIES (file 374); pyc#0 TV_LAT 30.43 / TV_LNG -9.60"
+  },
+  {
+   "name": "Celebration window",
+   "group": "prayer cards",
+   "value": 60,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#render@93"
+  },
+  {
+   "name": "Card flip-out",
+   "group": "prayer cards",
+   "value": 2.0,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#celebrate@66"
+  },
+  {
+   "name": "Card flip-in",
+   "group": "prayer cards",
+   "value": 2.5,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#celebrate@66"
+  },
+  {
+   "name": "Adhan screen opens",
+   "group": "adhan",
+   "value": 4.5,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#celebrate@66"
+  },
+  {
+   "name": "Adhan screen stays after the recording",
+   "group": "adhan",
+   "value": 60,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#sound.onended@180"
+  },
+  {
+   "name": "Adhan preview length",
+   "group": "adhan",
+   "value": 30,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#celebrate@66"
+  },
+  {
+   "name": "Stars in the burst",
+   "group": "prayer cards",
+   "value": 18,
+   "source": "fn:index.html#inline-3#burst@46"
+  },
+  {
+   "name": "Photo change",
+   "group": "background",
+   "value": 10,
+   "unit": "min",
+   "source": "fn:index.html#inline-3#render@93"
+  },
+  {
+   "name": "Photo crossfade",
+   "group": "background",
+   "value": 1.2,
+   "unit": "s",
+   "source": "index.html CSS .bg transition 1.2s"
+  },
+  {
+   "name": "Frosted glass resolution",
+   "group": "background",
+   "value": 24,
+   "unit": "px per canvas px",
+   "source": "fn:index.html#inline-3#frost@124"
+  },
+  {
+   "name": "Frosted glass opacity",
+   "group": "background",
+   "value": 0.75,
+   "source": "index.html CSS .glass > canvas"
+  },
+  {
+   "name": "Weather refresh",
+   "group": "weather",
+   "value": 60,
+   "unit": "min",
+   "source": "fn:index.html#inline-3#render@93"
+  },
+  {
+   "name": "Opening aya duration",
+   "group": "intro",
+   "value": 15,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#showIntro@209"
+  },
+  {
+   "name": "Idle time before the Quran starts",
+   "group": "quran",
+   "value": 15,
+   "unit": "min",
+   "source": "fn:index.html#inline-3#idleQuran@718 (IDLE_MS)"
+  },
+  {
+   "name": "Internet check timeout",
+   "group": "quran",
+   "value": 4,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#checkNet@362"
+  },
+  {
+   "name": "Silent audio before trying a backup",
+   "group": "quran",
+   "value": 12,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#watchAudio@445"
+  },
+  {
+   "name": "Saved surahs",
+   "group": "quran",
+   "value": "1 and 78-114 (Alafasy)",
+   "source": "fn:index.html#inline-3#isSaved@361"
+  },
+  {
+   "name": "Word highlight glide",
+   "group": "quran",
+   "value": 0.12,
+   "unit": "s",
+   "source": "index.html #qGlide (0.32 s before commit aa4f3a4, 0.12 s after)"
+  },
+  {
+   "name": "Reciters",
+   "group": "quran",
+   "value": "Alafasy, Al-Sudais, Hassan Saleh, Ali Jaber, Al-Husary",
+   "source": "RECITERS (file 689); fn:index.html#inline-3#showReciter@328"
+  },
+  {
+   "name": "Toast duration",
+   "group": "interface",
+   "value": 2.5,
+   "unit": "s",
+   "source": "fn:index.html#inline-3#toast@627"
+  },
+  {
+   "name": "News ticker loop",
+   "group": "interface",
+   "value": 110,
+   "unit": "s",
+   "source": "index.html CSS #ticker"
+  },
+  {
+   "name": "TV secure port",
+   "group": "tv remote",
+   "value": 3001,
+   "source": "pyc#8 TV.__init__@130"
+  },
+  {
+   "name": "TV plain port",
+   "group": "tv remote",
+   "value": 3000,
+   "source": "pyc#8 TV.__init__@130"
+  },
+  {
+   "name": "Wake-on-LAN sends",
+   "group": "tv remote",
+   "value": 3,
+   "source": "pyc#13 wake@192"
+  },
+  {
+   "name": "Adhan on the TV length",
+   "group": "tv remote",
+   "value": 210,
+   "unit": "s",
+   "source": "pyc#0 TV_ADHAN_SECONDS 210; pyc#23 play_adhan@280"
+  },
+  {
+   "name": "TV check interval",
+   "group": "tv remote",
+   "value": 5,
+   "unit": "s",
+   "source": "pyc#30 watch_adhan@379"
+  },
+  {
+   "name": "Wait after the TV turns on",
+   "group": "tv remote",
+   "value": 8,
+   "unit": "s",
+   "source": "pyc#30 watch_adhan@379"
+  },
+  {
+   "name": "PS5 play time",
+   "group": "tv remote",
+   "value": 60,
+   "unit": "min",
+   "source": "pyc#0 TV_PLAY_MINUTES 60; pyc#28 PlayGuard.tick@336"
+  },
+  {
+   "name": "PS5 rest time",
+   "group": "tv remote",
+   "value": 10,
+   "unit": "min",
+   "source": "pyc#0 TV_REST_MINUTES 10; pyc#28 PlayGuard.tick@336"
+  },
+  {
+   "name": "PS5 warning before rest",
+   "group": "tv remote",
+   "value": 5,
+   "unit": "min",
+   "source": "pyc#28 PlayGuard.tick@336; pyc#29 guard_play@362"
+  },
+  {
+   "name": "Longest counted step",
+   "group": "tv remote",
+   "value": 30,
+   "unit": "s",
+   "source": "pyc#28 PlayGuard.tick@336"
+  },
+  {
+   "name": "Background videos",
+   "group": "background",
+   "value": "still photo shown instead",
+   "estimated": true
+  },
+  {
+   "name": "TV connection tries",
+   "group": "tv remote",
+   "value": 4,
+   "source": "pyc#22 connect@270"
+  },
+  {
+   "name": "Pause between connection tries",
+   "group": "tv remote",
+   "value": 5,
+   "unit": "s",
+   "source": "pyc#22 connect@270"
+  },
+  {
+   "name": "Key press spacing",
+   "group": "tv remote",
+   "value": 0.3,
+   "unit": "s",
+   "source": "pyc#12 TV.keys@184"
+  },
+  {
+   "name": "Pairing prompt wait",
+   "group": "tv remote",
+   "value": 90,
+   "unit": "s",
+   "source": "pyc#9 TV._register@138"
+  },
+  {
+   "name": "Prayer minute rounding",
+   "group": "prayer times",
+   "value": "halves up (Math.round)",
+   "source": "fn:index.html#inline-3#prayerTimes@14"
+  },
+  {
+   "name": "Intro: aya or dua",
+   "group": "intro",
+   "value": "odd local day = dua, even = aya",
+   "source": "fn:index.html#inline-3#showIntro@209"
+  },
+  {
+   "name": "Wave launch delay",
+   "group": "interface",
+   "value": 600,
+   "unit": "ms",
+   "source": "fn:index.html#inline-3#openWithWave@642"
+  },
+  {
+   "name": "Photo retries",
+   "group": "background",
+   "value": 3,
+   "source": "fn:index.html#inline-3#img.onerror@592"
+  },
+  {
+   "name": "Little friend first visit",
+   "group": "little friend",
+   "value": 6,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "Little friend visits apart",
+   "group": "little friend",
+   "value": "35-90",
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "Little friend running speed",
+   "group": "little friend",
+   "value": 16,
+   "unit": "vw/s",
+   "estimated": true
+  },
+  {
+   "name": "Little friend only while the Quran is off",
+   "group": "little friend",
+   "value": true,
+   "source": "person's request (new feature, not in the TV app)"
+  },
+  {
+   "name": "Official prayer times source",
+   "group": "prayer times",
+   "value": "habous.gov.ma horaires-YYYY-MM.js",
+   "source": "index.html refreshHabous (commit aa4f3a4); tv official_times"
+  },
+  {
+   "name": "Official times refresh",
+   "group": "prayer times",
+   "value": 6,
+   "unit": "h",
+   "source": "index.html setInterval(refreshHabous, 6*3600000)"
+  },
+  {
+   "name": "Official months kept",
+   "group": "prayer times",
+   "value": 3,
+   "source": "index.html refreshHabous slice(0, -3)"
+  },
+  {
+   "name": "Habous city code Agadir",
+   "group": "prayer times",
+   "value": 117,
+   "source": "index.html CITIES[0][3]; tv TV_CITY"
+  },
+  {
+   "name": "Friday noon prayer name",
+   "group": "prayer times",
+   "value": "Jumu’ah",
+   "source": "index.html prayerTimes noonName"
+  },
+  {
+   "name": "Highlight lead",
+   "group": "quran",
+   "value": 80,
+   "unit": "ms",
+   "source": "index.html LEAD"
+  },
+  {
+   "name": "Word glide (new)",
+   "group": "quran",
+   "value": 0.12,
+   "unit": "s",
+   "source": "index.html #qGlide transition (commit aa4f3a4)"
+  },
+  {
+   "name": "Guess words without timings",
+   "group": "quran",
+   "value": false,
+   "source": "index.html wordAt (commit aa4f3a4)"
+  },
+  {
+   "name": "Remote: agent counted online",
+   "group": "phone remote",
+   "value": 45,
+   "unit": "s",
+   "source": "relay/server.py ONLINE_SECONDS (new)"
+  },
+  {
+   "name": "Remote: wait for done",
+   "group": "phone remote",
+   "value": 6,
+   "unit": "s",
+   "source": "relay/server.py WAIT_FOR_RESULT (new)"
+  }
+ ]
+}

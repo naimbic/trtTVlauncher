@@ -1,0 +1,16 @@
+# Build output
+target/
+dist/
+shots/
+android/build/
+android/dist/
+# Private: the Android signing key (keep a copy safe; updates must use the same key)
+android/keystore/
+# Third-party media: copy them from the TV app with ./setup-media.sh
+assets/photos/
+assets/audio/
+assets/quran/
+assets/faces/
+assets/adhan.mp3
+android/assets/tv/
+.DS_Store
