@@ -3,7 +3,7 @@
 A home screen for LG webOS TVs, made by [trtdigital.ma](https://www.trtdigital.ma).
 
 - Clock, weather, Hijri date and countdowns to Ramadan and other Islamic events
-- Prayer times with a countdown and an adhan screen
+- Prayer times from Morocco's Ministry of Habous (calculated for unpublished days), Jumu'ah, a countdown and an adhan screen
 - Quran read-along with word highlighting, several reciters and backup audio sources
 - Rotating mosque backgrounds, PS5 and Live TV shortcuts
 - `tv`: a Python script (standard library only) to control the TV from a computer
@@ -17,6 +17,8 @@ Tested on an LG 55UM7660PVA (webOS 4).
    - `python3 tools/fetch_quran.py`, then `python3 tools/fetch_backup_sources.py`
    - optional, for offline recitation: `python3 tools/fetch_offline_audio.py`
    - mosque photos in `app/photos/`, matching the names in `app/mosques.js`
+   - `python3 tools/fetch_prayer_times.py` for the official prayer times
+   - reciter photos, optional, in `app/faces/` (see `RECITERS` in `app/index.html`)
    - your own adhan recording at `app/adhan.mp3` and `adhan/adhan.mp3`
 3. Build and install:
 
@@ -37,4 +39,4 @@ Run `./tv pair` once and accept the prompt on the TV. `./tv adhan` watches for p
 
 ## Credits
 
-Quran text and word timings: [Quran.com](https://quran.com). Audio: Quran.com and [mp3quran.net](https://mp3quran.net). Weather: [Open-Meteo](https://open-meteo.com). Fonts: Inter and Cairo (SIL Open Font License). Prayer times and Hijri dates are estimates; check your local authority. The trtDigital logo belongs to trtDigital.
+Quran text and word timings: [Quran.com](https://quran.com). Audio: Quran.com and [mp3quran.net](https://mp3quran.net). Weather: [Open-Meteo](https://open-meteo.com). Fonts: Inter and Cairo (SIL Open Font License). Official prayer times: [habous.gov.ma](https://www.habous.gov.ma). Calculated times and Hijri dates are estimates. The trtDigital logo belongs to trtDigital.

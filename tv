@@ -8,6 +8,7 @@ import re
 import socket
 import ssl
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -202,8 +203,33 @@ def wake():
     print("Wake signal sent.")
 
 
+HABOUS_FILE = Path(__file__).resolve().parent / "app" / "habous.js"
+HABOUS_CITY = os.environ.get("TV_CITY", "117")  # habous.gov.ma city code: Agadir
+habous_asked = 0
+
+
+def official_times(day):
+    """The Ministry of Habous row for this day, fetching new days at most once an hour."""
+    global habous_asked
+    for attempt in (0, 1):
+        try:
+            saved = json.loads(HABOUS_FILE.read_text()[len("window.HABOUS="):-2])
+            return saved[day.strftime("%Y-%m")][HABOUS_CITY][day.day - 1]
+        except (OSError, ValueError, KeyError, IndexError):
+            if attempt or time.time() - habous_asked < 3600:
+                return None
+            habous_asked = time.time()
+            tool = Path(__file__).resolve().parent / "tools" / "fetch_prayer_times.py"
+            subprocess.run([sys.executable, str(tool)], capture_output=True, timeout=90)
+
+
 def prayer_times(day):
-    """Same calculation as app/index.html (Fajr 19, Isha 17, +5 min Dhuhr and Maghrib)."""
+    """Official times when published, else the same calculation as app/index.html."""
+    noon_name = "Jumu’ah" if day.weekday() == 4 else "Dhuhr"
+    row = official_times(day)
+    if row:
+        return [(name, datetime(day.year, day.month, day.day, *map(int, row[i].split(":"))).astimezone())
+                for name, i in (("Fajr", 0), (noon_name, 2), ("Asr", 3), ("Maghrib", 4), ("Isha", 5))]
     lat, lng = math.radians(LAT), LNG
     d = (datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc)
          - datetime(2000, 1, 1, 12, tzinfo=timezone.utc)).total_seconds() / 86400
@@ -222,7 +248,7 @@ def prayer_times(day):
     asr = math.degrees(math.atan(1 / (1 + math.tan(abs(lat - decl)))))
     start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     return [(name, (start + timedelta(minutes=round(h * 60))).astimezone()) for name, h in (
-        ("Fajr", noon - hours(-19)), ("Dhuhr", noon + 5 / 60), ("Asr", noon + hours(asr)),
+        ("Fajr", noon - hours(-19)), (noon_name, noon + 5 / 60), ("Asr", noon + hours(asr)),
         ("Maghrib", noon + hours(-0.833) + 5 / 60), ("Isha", noon + hours(-17)))]
 
 
