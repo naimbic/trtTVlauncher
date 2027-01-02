@@ -1073,6 +1073,15 @@ function frame(b, i) {                       // the MP3 frame starting at b[i], 
   if (!rate || !hz) return null;
   return { size: Math.floor((one ? 144 : 72) * rate / hz) + ((b[i + 2] >> 1) & 1), time: (one ? 1152 : 576) / hz, rate: rate };
 }
+// A file's first frame can be an index ("Xing"/"Info") claiming the length of the whole recording.
+// Decoding a piece that starts with it reserves memory for all of it: gigabytes, and the app dies.
+function isIndex(b, at, size) {
+  for (var i = at + 4; i + 4 <= at + size; i++) {
+    var tag = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+    if (tag === 'Xing' || tag === 'Info') return true;
+  }
+  return false;
+}
 var LEAD_FRAMES = 8;                         // decoded again before each piece so the joins are silent
 // Looks enough like an <audio> element for the rest of the player.
 function ExactAudio(url, ms, ready, fail, waiting) {
@@ -1106,6 +1115,7 @@ function ExactAudio(url, ms, ready, fail, waiting) {
       var last = bytes.length < want;
       var i = 0, frames = [], f;
       while (i < bytes.length - 4 && !(f = frame(bytes, i))) i++;
+      if (f && i + f.size <= bytes.length && isIndex(bytes, i, f.size)) i += f.size;
       var first = i;
       while ((f = frame(bytes, i)) && i + f.size <= bytes.length) { frames.push({ at: i, size: f.size, time: f.time }); i += f.size; }
       if (!frames.length) { if (last) { done = self.fetched = true; busy = false; return; } if (!started) return broken(); next += bytes.length; return again(); }
