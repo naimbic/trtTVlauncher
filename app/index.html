@@ -148,6 +148,16 @@
   .go span { display: block; font-size: 1.2vw; font-weight: 700; } .go .ar { font-size: 2.2vw; line-height: 1.6; }
   .call p { margin: 1.2vw 0 0; }
 
+  /* This TV drew the adhan screen at 3 to 8 frames a second and could stop drawing altogether. So nothing
+     moves on it, nothing is animated or painted under it, and it keeps a margin from the screen edges. */
+  body.calling #stage > *:not(#adhan) { visibility: hidden; }
+  body.calling #stage > *:not(#adhan), body.calling #stage > *:not(#adhan) *, #adhan, #adhan * { animation: none !important; transition: none !important; }
+  body.calling #stage *:before, body.calling #stage *:after { animation: none !important; }
+  #adhan .cloud { display: none; }
+  #adhan .star { opacity: .7; }
+  #adhan .call { padding-top: 2.5vw; }
+  #adhanTime { font-size: 7vw; }
+
   /* Arabic and Latin share one size and colour wherever they sit together. */
   .prayers .p.nx .ar, .prayers .p.nx .en { display: block; font-size: 1.5vw !important; font-weight: 700; line-height: 1.4; color: inherit; font-style: normal; }
   .cell small, .cell small i { font-size: 1.3vw; font-weight: 700; color: #9fd8ff; }
@@ -626,6 +636,7 @@ function startAdhan(name) {
   showVideo({});                             // the TV decodes one media stream at a time
   updateEarth();
   $('adhan').className = 'on';
+  document.body.classList.add('calling');
   sound = new Audio('adhan.mp3');
   sound.onended = function () { afterTimer = setTimeout(stopAdhan, 60000); };
   sound.onerror = function () { toast('Could not load the adhan'); };
@@ -638,6 +649,7 @@ function stopAdhan() {
   if (demoTimer) { clearTimeout(demoTimer); demoTimer = null; nextShown = ''; }
   if (sound) { sound.onerror = null; sound.pause(); sound = null; }
   $('adhan').className = '';
+  document.body.classList.remove('calling');
   if (current) showVideo(current);
 }
 
