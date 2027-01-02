@@ -694,7 +694,7 @@ function hideIntro() {
   clearInterval(introTimer);
   introTimer = null;
   $('intro').className = '';
-  $('ps5').focus();
+  $('quran').focus();
 }
 $('introSkip').onclick = hideIntro;
 // While it is open the remote only skips: Back closes it, arrows do nothing underneath.
@@ -1395,6 +1395,7 @@ function openWithWave(button, appId, label) {
 $('ps5').onclick = function () {
   if (restUntil > Date.now()) return toast('PlayStation rest: ' + $('restLeft').textContent + ' to go');
   openWithWave(this, 'com.webos.app.hdmi1', 'PS5');
+  $('quran').focus();                        // so coming back and pressing OK does not switch again
 };
 $('live').onclick = function () { openWithWave(this, 'com.webos.app.livetv', 'Live TV'); };
 $('logo').onclick = function () { closeQuran(); launch('com.webos.app.browser', 'trtdigital.ma', { target: 'https://www.trtdigital.ma' }); };
@@ -1482,7 +1483,7 @@ var started = {};
 try { started = JSON.parse(window.PalmSystem.launchParams || '{}'); } catch (e) {}
 if (!started.demo && !started.rest && started.quran === undefined) showIntro();
 readLaunch();
-$('ps5').focus();
+$('quran').focus();
 </script>
 </body>
 </html>
