@@ -812,7 +812,10 @@ impl App {
         let mut tokens = words.clone();
         tokens.push(format!("﴿{}﴾", prayer::arabic_digits(self.quran.aya as i64 + 1)));
         let n = words.join(" ").chars().count();
-        let fs = l.v(if n < 90 { 5.4 } else if n < 220 { 4.3 } else if n < 500 { 3.3 } else { 2.5 }) * sc;
+        // A long aya gets smaller until all of it fits the card (2.5 is the smallest readable).
+        let mut step = if n < 90 { 5.4_f32 } else if n < 220 { 4.3 } else if n < 500 { 3.3 } else { 2.5 };
+        loop {
+        let fs = l.v(step) * sc;
         let st = Style::new(Font::Cairo, fs, 700).lh(1.6);
         let line_h = fs * 2.0;
         let gap = fs * 0.28;
@@ -833,6 +836,10 @@ impl App {
             lines.last_mut().unwrap().push(i);
         }
         let total_h = lines.len() as f32 * line_h;
+        if total_h > body.height() && step > 2.5 {
+            step = (step - 0.25).max(2.5);
+            continue;
+        }
         let mut boxes: Vec<Rect> = vec![Rect::NOTHING; tokens.len()];
         let top0 = if total_h <= body.height() { body.center().y - total_h / 2.0 } else { body.top() };
         for (li, line) in lines.iter().enumerate() {
@@ -845,10 +852,18 @@ impl App {
                 x -= w + gap;
             }
         }
-        // Long ayat: keep the recited line in view.
+        // Still too long: keep the recited line in view. Without word timings, move down with the
+        // time gone by in the aya, so the last lines show before it ends.
         let word = self.quran.word;
-        let target = if total_h > body.height() && word >= 0 && (word as usize) < boxes.len() {
+        let target = if total_h <= body.height() {
+            0.0
+        } else if word >= 0 && (word as usize) < boxes.len() {
             (boxes[word as usize].top() - body.top() - body.height() / 3.0).clamp(0.0, total_h - body.height())
+        } else if whole && self.quran.ready {
+            let done = self.quran.sources.get(self.quran.source).and_then(|src| src.times.get(self.quran.aya))
+                .map(|t| ((self.quran.player.pos_ms() - t.from) / (t.to - t.from).max(1.0)).clamp(0.0, 1.0) as f32)
+                .unwrap_or(0.0);
+            (done * total_h - body.height() / 2.0).clamp(0.0, total_h - body.height())
         } else {
             0.0
         };
@@ -879,6 +894,8 @@ impl App {
                 Color32::WHITE
             };
             self.text.draw(&clip, b.center(), Vec2::splat(0.5), tok, &st, fade(color, a));
+        }
+        break;
         }
     }
 

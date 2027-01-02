@@ -988,9 +988,21 @@ function showAya(i) {
   $('qText').innerHTML = '';
   $('qText').appendChild(p);
   $('qText').scrollTop = 0;
-  $('qText').style.fontSize = (n < 90 ? 5.4 : n < 220 ? 4.3 : n < 500 ? 3.3 : 2.5) + 'vw';
+  fitAya(n < 90 ? 5.4 : n < 220 ? 4.3 : n < 500 ? 3.3 : 2.5);
   $('qName').textContent = surah.name;
   $('qInfo').textContent = surah.english + ' · ' + (i + 1) + ' / ' + surah.verses.length;
+}
+// A long aya gets smaller until all of it fits the card (2.5vw is the smallest readable).
+function fitAya(size) {
+  var box = $('qText');
+  box.style.transition = 'none';             // measure the final size, not one on its way there
+  box.style.fontSize = size + 'vw';
+  while (size > 2.5 && box.scrollHeight > box.clientHeight + 2) {
+    size = Math.max(2.5, size - 0.25);
+    box.style.fontSize = size + 'vw';
+  }
+  box.offsetHeight;
+  box.style.transition = '';
 }
 // Which word is being recited at time t (ms) in the aya on screen.
 function wordAt(t) {
@@ -1020,11 +1032,17 @@ function follow() {
   var k = wordAt(t);
   var spans = $('qText').querySelectorAll('.w');
   glideTo(spans[k]);
+  var box = $('qText'), time = surah.times[aya];
+  if (!time.words && box.scrollHeight > box.clientHeight + 2) {
+    // No word timings and still too long: move down with the time gone by in the aya.
+    var done = Math.max(0, Math.min(1, (t - time.from) / Math.max(1, time.to - time.from)));
+    box.scrollTop = done * box.scrollHeight - box.clientHeight / 2;
+  }
   if (k === word) return;
   word = k;
   for (var n = 0; n < spans.length; n++) spans[n].className = n === k ? 'w now' : n < k ? 'w read' : 'w';
   if (!spans[k]) return;
-  var box = $('qText'), a = spans[k].getBoundingClientRect(), b = box.getBoundingClientRect();
+  var a = spans[k].getBoundingClientRect(), b = box.getBoundingClientRect();
   if (a.bottom > b.bottom || a.top < b.top)          // long ayat: keep the recited line in view
     box.scrollTop += a.top - b.top - box.clientHeight / 3;
 }
