@@ -67,7 +67,7 @@ impl Default for Config {
             tv_open_home: false,
             tv_play_limit: false,
             play_minutes: 60,
-            rest_minutes: 10,
+            rest_minutes: 30,
             adhan_seconds: 210,
         }
     }

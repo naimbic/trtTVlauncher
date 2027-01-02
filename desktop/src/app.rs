@@ -592,7 +592,7 @@ impl App {
         if any || moved {
             self.last_use = self.time;
         }
-        let busy = self.intro.is_some() || self.adhan.is_some() || self.resting();
+        let busy = self.intro.is_some() || self.adhan.is_some();
         if busy {
             self.last_use = self.time;
         } else if self.cfg.idle_minutes > 0
@@ -832,7 +832,7 @@ impl eframe::App for App {
         {
             let win = ctx.screen_rect();
             let height_vw = win.height() / L::new(win).u;
-            let overlay = self.intro.is_some() || self.adhan.is_some() || self.resting() || self.celebration.is_some() || self.surah_list;
+            let overlay = self.intro.is_some() || self.adhan.is_some() || self.celebration.is_some() || self.surah_list;
             self.buddy.update(self.time, overlay, self.quran.open, self.cfg.buddy, height_vw);
             if self.buddy.pressed {
                 self.buddy.pressed = false;

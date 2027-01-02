@@ -25,7 +25,7 @@ MAC = os.environ.get("TV_MAC", SETTINGS.get("mac", ""))
 APP_ID = "ma.trtdigital.tvhome"
 PS5_APP = "com.webos.app.hdmi1"
 PLAY_MINUTES = int(os.environ.get("TV_PLAY_MINUTES", "60"))
-REST_MINUTES = int(os.environ.get("TV_REST_MINUTES", "10"))
+REST_MINUTES = int(os.environ.get("TV_REST_MINUTES", "30"))
 PLAY_FILE = Path.home() / ".config" / "lgtv-playtime.json"
 LAT, LNG = float(os.environ.get("TV_LAT", "30.43")), float(os.environ.get("TV_LNG", "-9.60"))  # Agadir
 # Put your own recording at adhan/adhan.mp3.
@@ -399,8 +399,9 @@ def guard_play(guard, app):
                     message=f"5 minutes left, then {REST_MINUTES} minutes rest")
         else:
             tv.call("system.launcher/launch", id=APP_ID,
-                    params={"restUntil": int(guard.rest_until * 1000)})
-            print("PS5 time is up: showing the rest screen", flush=True)
+                    params={"rest": {"id": int(guard.rest_until),
+                                     "seconds": max(0, round(guard.rest_until - time.time()))}})
+            print("PS5 time is up: showing the rest timer", flush=True)
     except (OSError, SystemExit) as error:
         print(f"Could not show the {action} message ({error})", flush=True)
 

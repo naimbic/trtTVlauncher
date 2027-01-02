@@ -135,7 +135,7 @@ impl App {
         let l = L::new(win);
         let ppp = ui.ctx().pixels_per_point();
         let t = self.time;
-        let overlay = self.intro.is_some() || self.adhan.is_some() || self.resting();
+        let overlay = self.intro.is_some() || self.adhan.is_some();
         let live = !overlay;
         let reading = ui.ctx().animate_bool_with_time(egui::Id::new("reading"), self.quran.open, 0.6);
         let r = bezier(0.3, 1.2, 0.4, 1.0, reading);
@@ -177,6 +177,9 @@ impl App {
         self.draw_shortcuts(ui, &p, &l, live, r, ppp);
         self.draw_footer(&p, &l);
         self.draw_effects(&p, &l);
+        if self.resting() {
+            self.draw_rest(&p, &l, r);
+        }
         if self.buddy.active() {
             let mut buddy = std::mem::replace(&mut self.buddy, crate::buddy::Buddy::new());
             buddy.draw(ui, &p, &l, t, live);
@@ -188,12 +191,9 @@ impl App {
         if self.surah_list && self.quran.open {
             self.draw_surahs(ui, &p, &l, live);
         }
-        // ---- Overlays, bottom to top: opening aya, rest, adhan.
+        // ---- Overlays, bottom to top: opening aya, adhan.
         if self.intro.is_some() {
             self.draw_intro(ui, &p, &l);
-        }
-        if self.resting() {
-            self.draw_rest(&p, &l);
         }
         if self.adhan.is_some() {
             self.draw_adhan(ui, &p, &l, ppp);
@@ -672,7 +672,14 @@ impl App {
         ];
         for (id, rect) in buttons {
             let (hov, click) = self.hit(ui, id, rect, live);
-            if click {
+            // No PlayStation during a rest: the button is faded and only says how long is left.
+            let off = id == "ps5" && self.resting();
+            let hov = hov && !off;
+            let pop_a = if off { pop_a * 0.3 } else { pop_a };
+            if click && off {
+                let left = ((self.cfg.rest_until - self.now_ms()) as f64 / 1000.0).ceil().max(0.0) as i64;
+                self.toast(format!("PlayStation rest: {:02}:{:02} to go", left / 60, left % 60));
+            } else if click {
                 match id {
                     "quran" => quran::button(self),
                     "ps5" => self.launch_on_tv(rect.center(), crate::tv::PS5_APP, "PS5"),
@@ -1121,15 +1128,18 @@ impl App {
         self.text.draw(p, rect.center(), Vec2::splat(0.5), &text, &st, fade(Color32::WHITE, a));
     }
 
-    fn draw_rest(&mut self, p: &Painter, l: &L) {
-        p.rect_filled(l.win, 0.0, rgba(4, 20, 32, 0.92));
+    /// The PS5 rest is only a timer: the rest of the app keeps working (index.html #rest).
+    fn draw_rest(&mut self, p: &Painter, l: &L, r: f32) {
+        let r = r.clamp(0.0, 1.0);
         let left = ((self.cfg.rest_until - self.now_ms()) as f64 / 1000.0).ceil().max(0.0) as i64;
-        let mut y = l.top(12.0);
-        let r = self.text.draw(p, Pos2::new(l.cx(), y), Vec2::new(0.5, 0.0), "Time for a rest", &Style::new(Font::Inter, l.v(5.0), 700).lh(1.2), Color32::WHITE);
-        y = r.bottom() + l.v(1.0);
-        let r = self.text.draw(p, Pos2::new(l.cx(), y), Vec2::new(0.5, 0.0), "Stand up, drink some water and rest your eyes.", &Style::new(Font::Inter, l.v(1.8), 400).lh(1.3), rgba(255, 255, 255, 0.8));
-        y = r.bottom() + l.v(2.0);
-        self.text.draw(p, Pos2::new(l.cx(), y), Vec2::new(0.5, 0.0), &format!("{:02}:{:02}", left / 60, left % 60), &Style::new(Font::Inter, l.v(12.0), 300).lh(1.1), Color32::WHITE);
+        let gold = hex(0xffe7a3);
+        // Large under the date; beside the crescent while the Quran is open.
+        let x = lerp(l.cx(), l.left(11.0), r);
+        let ax = lerp(0.5, 0.0, r);
+        let label = Style::new(Font::Inter, l.v(lerp(1.5, 1.0, r)), 700).lh(1.2);
+        let top = self.text.draw(p, Pos2::new(x, l.top(lerp(9.0, 2.8, r))), Vec2::new(ax, 0.0), "PlayStation rest · take a break", &label, gold);
+        let big = Style::new(Font::Inter, l.v(lerp(7.0, 2.8, r)), 300).lh(1.1);
+        self.text.draw(p, Pos2::new(x, top.bottom()), Vec2::new(ax, 0.0), &format!("{:02}:{:02}", left / 60, left % 60), &big, gold);
     }
 
     fn draw_intro(&mut self, ui: &Ui, p: &Painter, l: &L) {

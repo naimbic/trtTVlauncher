@@ -755,7 +755,7 @@ fn monitor(status: Arc<Mutex<Status>>, settings: Arc<Mutex<Settings>>) {
                     if action == "warn" {
                         tv.call("system.notifications/createToast", json!({"message": format!("5 minutes left, then {} minutes rest", s.rest_minutes)}))
                     } else {
-                        tv.call("system.launcher/launch", json!({"id": APP_ID, "params": {"restUntil": (rest_until * 1000.0) as i64}}))
+                        tv.call("system.launcher/launch", json!({"id": APP_ID, "params": {"rest": {"id": rest_until as i64, "seconds": (rest_until - now_secs()).max(0.0).round() as i64}}}))
                     }
                 });
                 let mut st = status.lock().unwrap();
